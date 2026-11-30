@@ -1,11 +1,11 @@
 import { BatchLimitError, HozonDB } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { blobStoreDefinition } from '../src/definition.js'
 import { BLOB_STORE, getBlobStore, InvalidCursorError } from '../src/index.js'
 import type { BlobChunkInput, BlobEntryInput, BlobStoreAPI } from '../src/types.js'
-import { traceStatementExecutions } from './statement-executions.js'
 
 let db: HozonDB
 let adapter: NodeSQLiteAdapter

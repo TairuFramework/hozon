@@ -1,8 +1,8 @@
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { HozonDB, SavepointReleasedError, withKeyLock } from '../src/index.js'
-import { traceStatementExecutions } from './statement-executions.js'
 
 type KVStore = {
   get(key: string): Promise<string | null>

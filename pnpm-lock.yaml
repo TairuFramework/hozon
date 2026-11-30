@@ -436,6 +436,9 @@ importers:
       '@hozon/node-sqlite':
         specifier: workspace:^
         version: link:../node-sqlite
+      '@hozon/test-utils':
+        specifier: workspace:^
+        version: link:../test-utils
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -667,6 +670,9 @@ importers:
       '@hozon/node-sqlite':
         specifier: workspace:^
         version: link:../node-sqlite
+      '@hozon/test-utils':
+        specifier: workspace:^
+        version: link:../test-utils
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -695,6 +701,9 @@ importers:
       '@hozon/node-sqlite':
         specifier: workspace:^
         version: link:../node-sqlite
+      '@hozon/test-utils':
+        specifier: workspace:^
+        version: link:../test-utils
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -723,6 +732,9 @@ importers:
       '@hozon/node-sqlite':
         specifier: workspace:^
         version: link:../node-sqlite
+      '@hozon/test-utils':
+        specifier: workspace:^
+        version: link:../test-utils
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -732,6 +744,19 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/ui@5.0.5)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/test-utils:
+    dependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/ui@5.0.5)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      del-cli:
+        specifier: 'catalog:'
+        version: 8.0.1
 
   tests/e2e-electron:
     dependencies:

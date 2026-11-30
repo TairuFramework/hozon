@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@hozon/node-sqlite": "workspace:^",
+    "@hozon/test-utils": "workspace:^",
     "@types/node": "catalog:",
     "del-cli": "catalog:",
     "vitest": "catalog:"

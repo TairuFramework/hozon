@@ -1,12 +1,12 @@
 import { HozonDB } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { DummyDriver, Kysely, PostgresDialect } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { LogStore, StoredLog } from '../src/index.js'
 import { getLogStore, isTracedLog, logStoreDefinition } from '../src/index.js'
 import { logStoreMigrations } from '../src/migrations.js'
-import { traceStatementExecutions } from './statement-executions.js'
 
 let db: HozonDB
 let store: LogStore
