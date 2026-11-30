@@ -1,5 +1,6 @@
 import { BatchLimitError, HozonDB } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { blobStoreDefinition } from '../src/definition.js'
@@ -17,6 +18,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await db.close()
+  vi.restoreAllMocks()
 })
 function entry(overrides: Partial<BlobEntryInput> = {}): BlobEntryInput {
   return {
@@ -95,10 +97,10 @@ test('stores a manifest of 600 chunks', async () => {
   expect(bytes(digests)).toEqual(bytes(chunks.map((c) => c.digest)))
 })
 test('insertEntry never binds more than 500 parameters per statement', async () => {
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const chunks = manifest(600)
   await store.insertEntry(entry(), chunks)
-  const counts = prepare.mock.calls.map(([sql]) => (sql.match(/\?/g) ?? []).length)
+  const counts = statements.map((sql) => (sql.match(/\?/g) ?? []).length)
   expect(counts.some((count) => count > 0)).toBe(true)
   expect(Math.max(...counts)).toBeLessThanOrEqual(500)
   expect(bytes(await store.getChunkDigests('b1'))).toEqual(bytes(chunks.map((c) => c.digest)))
@@ -203,10 +205,8 @@ test('fillContentType sets a null content type only', async () => {
   expect(await store.getEntry('missing')).toBeNull()
 })
 
-function entryQueryCount(prepare: { mock: { calls: Array<Array<unknown>> } }): number {
-  return prepare.mock.calls.filter(([sql]) =>
-    /select .* from "hozon_blob_entries"/i.test(String(sql)),
-  ).length
+function entryQueryCount(statements: Array<string>): number {
+  return statements.filter((sql) => /select .* from "hozon_blob_entries"/i.test(sql)).length
 }
 
 test('getEntries returns every requested key with null for missing', async () => {
@@ -233,21 +233,21 @@ test('getEntries throws BatchLimitError above 500 unique IDs or above batchLimit
   ).resolves.toBeInstanceOf(Map)
 })
 test('getEntries returns an empty map for empty input', async () => {
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const result = await store.getEntries([])
   expect(result.size).toBe(0)
-  expect(entryQueryCount(prepare)).toBe(0)
+  expect(entryQueryCount(statements)).toBe(0)
 })
 test('concurrent getEntry calls run one query', async () => {
   await store.insertEntry(entry({ blobID: 'a' }), [])
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const results = await Promise.all([
     store.getEntry('a'),
     store.getEntry('zz'),
     store.getEntry('a'),
   ])
   expect(results.map((item) => item?.blobID ?? null)).toEqual(['a', null, 'a'])
-  expect(entryQueryCount(prepare)).toBe(1)
+  expect(entryQueryCount(statements)).toBe(1)
 })
 test('getEntry inside a scope sees setPinned', async () => {
   await store.insertEntry(entry({ blobID: 'a' }), [])
@@ -288,16 +288,16 @@ test.each(Object.keys(mutations) as Array<MutationName>)(
   '%s clears the remembered entry inside a scope',
   async (name) => {
     await store.insertEntry(entry({ state: 'remote-only' }), manifest())
-    const prepare = vi.spyOn(adapter.database, 'prepare')
+    const statements = traceStatementExecutions()
     await db.withScope<{ blob: BlobStoreAPI }, void>(async (scope) => {
       const scoped = await scope.getStore('blob')
       await scoped.getEntry('b1')
       await scoped.getEntry('b1')
-      expect(entryQueryCount(prepare)).toBe(1)
+      expect(entryQueryCount(statements)).toBe(1)
       await mutations[name](scoped)
-      const afterMutation = entryQueryCount(prepare)
+      const afterMutation = entryQueryCount(statements)
       await scoped.getEntry('b1')
-      expect(entryQueryCount(prepare)).toBe(afterMutation + 1)
+      expect(entryQueryCount(statements)).toBe(afterMutation + 1)
     })
   },
 )

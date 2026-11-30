@@ -1,5 +1,6 @@
 import { HozonDB } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { DummyDriver, Kysely, PostgresDialect } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -18,6 +19,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await db.close()
+  vi.restoreAllMocks()
 })
 function log(timestamp: number, message = `${timestamp}`, traceID?: string): StoredLog {
   return {
@@ -59,11 +61,10 @@ test('uses a custom table prefix', async () => {
 
 test('empty inputs are no-ops without executing SQL', async () => {
   await store.addLogs([log(1)])
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   await store.addLogs([])
   expect(await store.deleteByTrace([])).toBe(0)
-  expect(prepare).not.toHaveBeenCalled()
-  prepare.mockRestore()
+  expect(statements).toEqual([])
   expect((await store.queryLogs({ limit: 10 })).logs).toEqual([log(1)])
 })
 test('deleteBefore with an empty keep list deletes all older logs, including untraced logs', async () => {
@@ -284,7 +285,7 @@ test('round trips non-ASCII and nested JSON properties', async () => {
 })
 
 test('every statement stays within 500 bound parameters', async () => {
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const ids = Array.from({ length: 1201 }, (_, i) => `trace-${i}`)
   await store.addLogs(ids.map((id) => log(1, id, id)))
   await store.queryLogs({
@@ -297,7 +298,7 @@ test('every statement stays within 500 bound parameters', async () => {
   })
   await store.deleteBefore(2, { keepTraceIDs: [...ids, ...ids] })
   await store.deleteByTrace(ids)
-  const counts = prepare.mock.calls.map(([sql]) => (sql.match(/\?/g) ?? []).length)
+  const counts = statements.map((sql) => (sql.match(/\?/g) ?? []).length)
   expect(Math.max(...counts)).toBe(500)
   expect(counts.filter((count) => count === 426).length).toBeGreaterThan(1)
 })

@@ -1,5 +1,6 @@
 import { HozonDB } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { blobStoreDefinition, getBlobStore } from '../src/index.js'
@@ -16,6 +17,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await db.close()
+  vi.restoreAllMocks()
 })
 const entry = {
   blobID: 'blob-a',
@@ -60,7 +62,7 @@ test('refs precede entries, are idempotent, and page by holder and blob', async 
 })
 
 test('600 refs and release upserts never bind more than 500 parameters', async () => {
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const refs = Array.from({ length: 600 }, (_, i) => ({
     blobID: 'blob-a',
     kind: 'doc',
@@ -82,7 +84,7 @@ test('600 refs and release upserts never bind more than 500 parameters', async (
   expect(
     await store.listReleases({ releasedBefore: new Date(21), blobID: 'blob-599' }),
   ).toHaveLength(1)
-  const counts = prepare.mock.calls.map(([sql]) => (sql.match(/\?/g) ?? []).length)
+  const counts = statements.map((sql) => (sql.match(/\?/g) ?? []).length)
   expect(Math.max(...counts)).toBeLessThanOrEqual(500)
   expect(counts).toContain(500)
 })

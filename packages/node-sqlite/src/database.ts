@@ -1,5 +1,7 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 
+const STATEMENT_CACHE_SIZE = 256
+
 type WrappedStatement = {
   readonly reader: boolean
   all(parameters: ReadonlyArray<unknown>): Array<unknown>
@@ -30,6 +32,25 @@ function toMetadataValue(value: number | bigint): number | bigint {
 
 export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
   let closed = false
+  const statements = new Map<string, StatementSync>()
+
+  function getStatement(sql: string): StatementSync {
+    let statement = statements.get(sql)
+    if (statement) {
+      // Map re-insertion keeps least recently used order.
+      statements.delete(sql)
+    } else {
+      statement = database.prepare(sql)
+      if (statements.size >= STATEMENT_CACHE_SIZE) {
+        const oldest = statements.keys().next().value
+        if (oldest !== undefined) {
+          statements.delete(oldest)
+        }
+      }
+    }
+    statements.set(sql, statement)
+    return statement
+  }
 
   return {
     close(): void {
@@ -37,22 +58,22 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
         return
       }
       closed = true
+      statements.clear()
       database.close()
     },
     prepare(sql: string): WrappedStatement {
-      const statement: StatementSync = database.prepare(sql)
-
       return {
         get reader(): boolean {
-          return statement.columns().length > 0
+          return getStatement(sql).columns().length > 0
         },
         all(parameters: ReadonlyArray<unknown>): Array<unknown> {
-          return statement.all(...(bindParameters(parameters) as Array<never>))
+          return getStatement(sql).all(...(bindParameters(parameters) as Array<never>))
         },
         run(parameters: ReadonlyArray<unknown>): {
           changes: number | bigint
           lastInsertRowid: number | bigint
         } {
+          const statement = getStatement(sql)
           // run() converts the connection's last-insert row ID even when this statement
           // inserted nothing, so a row ID beyond the safe integer range would make every
           // later statement throw. Read the metadata as bigint and narrow it when safe.
@@ -68,6 +89,8 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
           }
         },
         iterate(parameters: ReadonlyArray<unknown>): IterableIterator<unknown> {
+          // Iterators retain cursor state and must never share a cached statement.
+          const statement = database.prepare(sql)
           return statement.iterate(
             ...(bindParameters(parameters) as Array<never>),
           ) as IterableIterator<unknown>

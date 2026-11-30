@@ -1,4 +1,5 @@
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { traceStatementExecutions } from '@hozon/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { HozonDB, SavepointReleasedError, withKeyLock } from '../src/index.js'
@@ -56,10 +57,9 @@ async function setup() {
   })
   const store = await db.getStore<KVStore>('kv')
   await store.set('a', 'v1')
-  const prepare = vi.spyOn(adapter.database, 'prepare')
-  const queryCount = () =>
-    prepare.mock.calls.filter(([sql]) => /select .* from "hozon_kv"/i.test(sql)).length
-  return { db, store, queryCount, prepare }
+  const statements = traceStatementExecutions()
+  const queryCount = () => statements.filter((sql) => /select .* from "hozon_kv"/i.test(sql)).length
+  return { db, store, queryCount, statements }
 }
 test('base provider batches concurrent gets into one query', async () => {
   const { store, queryCount } = await setup()
@@ -223,7 +223,7 @@ test('a scope closes after rejection and nested scopes share stores and hooks', 
 })
 
 test('pending loads dispatch before savepoint creation and release', async () => {
-  const { db, prepare } = await setup()
+  const { db, statements } = await setup()
   await db.withTransaction<Stores, void>(async (tx) => {
     const store = await tx.getStore('kv')
     if (tx.withSavepoint == null) throw new Error('Missing savepoints')
@@ -234,7 +234,6 @@ test('pending loads dispatch before savepoint creation and release', async () =>
     })
     expect(await before).toBe('v1')
     expect(await inside).toBeNull()
-    const statements = prepare.mock.calls.map(([sql]) => sql)
     const selectIndexes = statements.flatMap((sql, index) =>
       /select .* from "hozon_kv"/i.test(sql) ? [index] : [],
     )
