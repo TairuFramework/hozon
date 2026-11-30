@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { StoredSpan, TelemetryStore } from '../src/index.js'
 import { getTelemetryStore, TELEMETRY_STORE, telemetryStoreDefinition } from '../src/index.js'
+import { traceStatementExecutions } from './statement-executions.js'
 
 let db: HozonDB
 let store: TelemetryStore
@@ -16,6 +17,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await db.close()
+  vi.restoreAllMocks()
 })
 function span(patch: Partial<StoredSpan> = {}): StoredSpan {
   return {
@@ -157,11 +159,10 @@ test('uses strict end-time cutoff, keeps traces and reports actual counts', asyn
 test('handles missing IDs and empty collections without executing SQL', async () => {
   expect(await store.getSpans('missing')).toEqual([])
   await store.addSpans([span()])
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   await store.addSpans([])
   expect(await store.deleteByTrace([])).toBe(0)
-  expect(prepare).not.toHaveBeenCalled()
-  prepare.mockRestore()
+  expect(statements).toEqual([])
   expect(await store.getSpans('trace-one')).toEqual([span()])
   expect(await store.deleteByTrace(['trace-one'])).toBe(1)
 })
@@ -208,12 +209,12 @@ test('standalone and transactional inserts and deletes commit and roll back', as
   expect(await store.getSpans('c')).toEqual([])
 })
 test('every statement stays within 500 bound parameters across batches', async () => {
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const ids = Array.from({ length: 1201 }, (_, i) => `trace-${i}`)
   await store.addSpans(ids.map((traceID) => span({ traceID })))
   expect(await store.deleteBefore(3, { keepTraceIDs: [...ids, ...ids] })).toBe(0)
   expect(await store.deleteByTrace([...ids, ...ids])).toBe(1201)
-  const counts = prepare.mock.calls.map(([sql]) => (sql.match(/\?/g) ?? []).length)
+  const counts = statements.map((sql) => (sql.match(/\?/g) ?? []).length)
   expect(Math.max(...counts)).toBe(500)
   expect(counts.filter((count) => count === 500).length).toBeGreaterThan(12)
 })

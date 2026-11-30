@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { blobStoreDefinition, getBlobStore, InvalidCursorError } from '../src/index.js'
 import type { BlobSessionInput, BlobStoreAPI } from '../src/types.js'
+import { traceStatementExecutions } from './statement-executions.js'
 
 let db: HozonDB
 let adapter: NodeSQLiteAdapter
@@ -27,6 +28,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await db.close()
+  vi.restoreAllMocks()
 })
 function session(overrides: Partial<BlobSessionInput> = {}): BlobSessionInput {
   return {
@@ -167,14 +169,14 @@ test('deleteSessions and entry cascade remove session chunks', async () => {
 })
 
 test('600 session chunks use four bindings per row within 500 parameters', async () => {
-  const prepare = vi.spyOn(adapter.database, 'prepare')
+  const statements = traceStatementExecutions()
   const chunks = Array.from({ length: 600 }, (_, index) => ({
     index,
     digest: new Uint8Array([index % 256]),
   }))
   await store.putSession(session({ chunks }))
   expect((await store.getSession('b1', 'owner-a'))?.chunks).toHaveLength(600)
-  const counts = prepare.mock.calls.map(([sql]) => (sql.match(/\?/g) ?? []).length)
+  const counts = statements.map((sql) => (sql.match(/\?/g) ?? []).length)
   expect(Math.max(...counts)).toBe(500)
   expect(counts.filter((n) => n === 500)).toHaveLength(4)
 })
