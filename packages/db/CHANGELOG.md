@@ -1,5 +1,11 @@
 # @hozon/db
 
+## 0.5.5
+
+### Patch Changes
+
+- Batch PostgreSQL key-lock admission into two SQL round trips regardless of key count, preserving the existing hash identities, signed acquisition order, transaction lifetime, and provider scope coordination.
+
 ## 0.5.4
 
 ### Patch Changes

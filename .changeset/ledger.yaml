@@ -149,6 +149,10 @@
   dir: packages/db
   intents:
     - write-priority
+"@hozon/db@0.5.5":
+  dir: packages/db
+  intents:
+    - batched-key-locks
 "@hozon/expo@0.1.0":
   dir: packages/expo
   intents:
@@ -201,6 +205,10 @@
   dir: packages/node-sqlite
   intents:
     - node-sqlite-bigint-metadata
+"@hozon/node-sqlite@0.3.2":
+  dir: packages/node-sqlite
+  intents:
+    - statement-cache
 "@hozon/otel@0.1.0":
   dir: packages/otel
   intents:
