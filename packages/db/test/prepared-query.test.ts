@@ -108,6 +108,38 @@ test('default and unprefixed-table plugins keep separate entries', async () => {
   ])
 })
 
+test('default-prefix stores keep separate entries for the same key', async () => {
+  type NotesTables = { notes: { id: string; body: string } }
+  type NotesAPI = { query: Kysely<NotesTables>; context: StoreContext }
+  const db = setup()
+  db.register<NotesTables, NotesAPI>({
+    name: 'notes',
+    migrations: {
+      '0-init': {
+        async up(query) {
+          await query.schema
+            .createTable('notes')
+            .addColumn('id', 'text', (column) => column.primaryKey())
+            .addColumn('body', 'text', (column) => column.notNull())
+            .execute()
+        },
+      },
+    },
+    createAPI: (query, _adapter, context) => ({ query, context }),
+  })
+  const items = await db.getStore<ItemsAPI>('items')
+  const notes = await db.getStore<NotesAPI>('notes')
+  await seed(items, [{ id: 'a', name: 'Item' }])
+  await notes.query.insertInto('notes').values({ id: 'a', body: 'Note' }).execute()
+
+  const fromItems = items.context.preparedQuery('byID', selectByID)
+  const fromNotes = notes.context.preparedQuery('byID', (query: Kysely<NotesTables>) =>
+    query.selectFrom('notes').select(['id', 'body']).where('id', '=', param<string>('id')),
+  )
+  expect(await fromItems.execute(items.query, { id: 'a' })).toEqual([{ id: 'a', name: 'Item' }])
+  expect(await fromNotes.execute(notes.query, { id: 'a' })).toEqual([{ id: 'a', body: 'Note' }])
+})
+
 test('transaction sees its own uncommitted rows through a prepared query', async () => {
   const db = setup()
   const store = await db.getStore<ItemsAPI>('items')

@@ -4,7 +4,7 @@ import { PreparedQueryError } from './errors.js'
 
 export type PreparedQuery<TDB, TRow> = {
   /** Compiled SQL, with the store's table prefix applied. */
-  readonly sql: string
+  sql: string
   execute(db: Kysely<TDB>, values: Record<string, unknown>): Promise<Array<TRow>>
 }
 

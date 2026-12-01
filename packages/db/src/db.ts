@@ -172,7 +172,11 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
   #lowPriorityDB: Kysely<Record<string, unknown>>
   #storeDB: Kysely<Record<string, unknown>>
   #storePlugins = new Map<string, TablePrefixPlugin>()
-  #preparedQueries = new WeakMap<TablePrefixPlugin, Map<string, PreparedQuery<unknown, unknown>>>()
+  // Plugin, then store name, then key: stores share the default plugin.
+  #preparedQueries = new WeakMap<
+    TablePrefixPlugin,
+    Map<string, Map<string, PreparedQuery<unknown, unknown>>>
+  >()
   #logger: Logger
   #migrated: Map<string, Promise<void>> = new Map()
   #loaders = new LoaderRegistry({ remember: false })
@@ -656,12 +660,17 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
   ): unknown {
     const plugin = this.#getStorePlugin(store)
     const storeDB = store.unprefixedTables == null ? defaultDB : kysely.withPlugin(plugin)
-    let prepared = this.#preparedQueries.get(plugin)
-    if (prepared == null) {
-      prepared = new Map()
-      this.#preparedQueries.set(plugin, prepared)
+    let pluginQueries = this.#preparedQueries.get(plugin)
+    if (pluginQueries == null) {
+      pluginQueries = new Map()
+      this.#preparedQueries.set(plugin, pluginQueries)
     }
-    const preparedQueries = prepared
+    let preparedQueries = pluginQueries.get(store.name)
+    if (preparedQueries == null) {
+      preparedQueries = new Map()
+      pluginQueries.set(store.name, preparedQueries)
+    }
+    const storeQueries = preparedQueries
     const base: BaseStoreContext = {
       compareWrite: async (table, row) => {
         assertActive?.()
@@ -681,10 +690,10 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
         key: string,
         build: (db: Kysely<TDB>) => Compilable<TRow>,
       ): PreparedQuery<TDB, TRow> => {
-        const cached = preparedQueries.get(key)
+        const cached = storeQueries.get(key)
         if (cached != null) return cached as PreparedQuery<TDB, TRow>
         const query = compilePrepared<TDB, TRow>(build(storeDB as Kysely<TDB>).compile())
-        preparedQueries.set(key, query as PreparedQuery<unknown, unknown>)
+        storeQueries.set(key, query as PreparedQuery<unknown, unknown>)
         return query
       },
     }
