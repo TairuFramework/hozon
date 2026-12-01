@@ -28,6 +28,13 @@ export class SchemaVersionError extends Error {
   }
 }
 
+export class PreparedQueryError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PreparedQueryError'
+  }
+}
+
 export class InvalidTablePrefixError extends Error {
   constructor(prefix: string) {
     super(`Invalid table prefix "${prefix}": expected /^[a-z][a-z0-9_]{0,30}$/`)
