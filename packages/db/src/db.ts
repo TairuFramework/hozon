@@ -53,7 +53,8 @@ export type BaseStoreContext = {
   onClose(fn: () => Promise<void> | void): void
   /**
    * Compiles `build` once per store table prefix and key; later calls reuse it without calling
-   * `build`. Values must be `param()` placeholders, bound by name on execute.
+   * `build`. Values must be `param()` placeholders, bound by name on execute. The key owns the
+   * query structure: a later call with the same key and a different `build` gets the first query.
    */
   preparedQuery<TDB, TRow>(
     key: string,

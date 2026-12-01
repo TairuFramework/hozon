@@ -1,4 +1,5 @@
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
+import { Kysely as KyselyDB, sql } from 'kysely'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import type { Kysely, StoreContext, StoreDefinition } from '../src/index.js'
@@ -9,9 +10,11 @@ type ItemsAPI = { query: Kysely<Tables>; context: StoreContext }
 type Stores = { items: ItemsAPI; other: ItemsAPI }
 
 const instances: Array<HozonDB> = []
+const kyselyInstances: Array<KyselyDB<Tables>> = []
 
 afterEach(async () => {
   await Promise.all(instances.splice(0).map((db) => db.close()))
+  await Promise.all(kyselyInstances.splice(0).map((db) => db.destroy()))
 })
 
 function itemsStore(name: string, unprefixed?: boolean): StoreDefinition<Tables, ItemsAPI> {
@@ -199,4 +202,107 @@ test('same name at two positions binds the same value', async () => {
   )
   expect(await prepared.execute(store.query, { value: 'a' })).toEqual([{ id: 'a' }])
   expect(await prepared.execute(store.query, { value: 'b' })).toEqual([])
+})
+
+test('values written into the SQL text throw at prepare time', async () => {
+  const db = setup()
+  const store = await db.getStore<ItemsAPI>('items')
+  const build = (query: Kysely<Tables>) => query.selectFrom('items').select('id')
+  expect(() =>
+    store.context.preparedQuery('sqlLit', (query: Kysely<Tables>) =>
+      build(query).where('id', '=', sql.lit('x')),
+    ),
+  ).toThrow(/inline value/)
+  expect(() =>
+    store.context.preparedQuery('ebLit', (query: Kysely<Tables>) =>
+      build(query).where((eb) => eb('name', '=', eb.lit(1).$castTo<string>())),
+    ),
+  ).toThrow(/inline value/)
+  expect(() =>
+    store.context.preparedQuery('sqlRaw', (query: Kysely<Tables>) =>
+      build(query).where('id', '=', sql.raw<string>("'x'")),
+    ),
+  ).toThrow(/raw SQL/)
+  expect(() => store.context.preparedQuery('plain', selectByID)).not.toThrow()
+})
+
+test('is null and is true compile inline and still prepare', async () => {
+  const db = setup()
+  const store = await db.getStore<ItemsAPI>('items')
+  await seed(store, [{ id: 'a', name: 'Alpha' }])
+  const prepared = store.context.preparedQuery('notNull', (query: Kysely<Tables>) =>
+    query
+      .selectFrom('items')
+      .select('id')
+      .where('name', 'is not', null)
+      .where((eb) => eb(eb('id', '=', param<string>('id')), 'is', true)),
+  )
+  expect(prepared.sql).toContain('is not null')
+  expect(prepared.sql).toContain('is true')
+  expect(await prepared.execute(store.query, { id: 'a' })).toEqual([{ id: 'a' }])
+})
+
+test('second call with the same key reuses the first SQL', async () => {
+  const db = setup()
+  const store = await db.getStore<ItemsAPI>('items')
+  await seed(store, [{ id: 'a', name: 'Alpha' }])
+  const first = store.context.preparedQuery('shared', selectByID)
+  const other = vi.fn((query: Kysely<Tables>) =>
+    query.selectFrom('items').select('name').where('name', '=', param<string>('id')),
+  )
+  const second = store.context.preparedQuery('shared', other)
+  expect(second).toBe(first)
+  expect(other).not.toHaveBeenCalled()
+  expect(await second.execute(store.query, { id: 'a' })).toEqual([{ id: 'a', name: 'Alpha' }])
+})
+
+test('placeholder from another copy of the package is recognised', async () => {
+  const db = setup()
+  const store = await db.getStore<ItemsAPI>('items')
+  await seed(store, [{ id: 'a', name: 'Alpha' }])
+  const foreignParam = <T>(name: string): T =>
+    Object.freeze({ [Symbol.for('@hozon/db/param')]: name }) as T
+  const prepared = store.context.preparedQuery('foreign', (query: Kysely<Tables>) =>
+    query.selectFrom('items').select('id').where('id', '=', foreignParam<string>('id')),
+  )
+  expect(await prepared.execute(store.query, { id: 'a' })).toEqual([{ id: 'a' }])
+})
+
+test('prepared writes keep their node kind and report affected rows', async () => {
+  const db = setup()
+  const store = await db.getStore<ItemsAPI>('items')
+  const kinds: Array<string> = []
+  const target = new KyselyDB<Tables>({
+    dialect: new NodeSQLiteAdapter({ database: ':memory:' }).dialect,
+    log: (event) => {
+      if (event.level === 'query') kinds.push(event.query.query.kind)
+    },
+  })
+  kyselyInstances.push(target)
+  await sql`create table "hozon_items" ("id" text primary key, "name" text not null)`.execute(
+    target,
+  )
+  kinds.length = 0
+
+  const insert = store.context.preparedQuery('insert', (query: Kysely<Tables>) =>
+    query.insertInto('items').values({ id: param<string>('id'), name: param<string>('name') }),
+  )
+  const update = store.context.preparedQuery('rename', (query: Kysely<Tables>) =>
+    query
+      .updateTable('items')
+      .set({ name: param<string>('name') })
+      .where('id', '!=', param<string>('id')),
+  )
+  for (const id of ['a', 'b', 'c']) {
+    const inserted = await insert.executeQuery(target, { id, name: id })
+    expect(inserted.numAffectedRows).toBe(1n)
+  }
+  const updated = await update.executeQuery(target, { id: 'a', name: 'renamed' })
+  expect(updated.numAffectedRows).toBe(2n)
+  expect(kinds).toEqual([
+    'InsertQueryNode',
+    'InsertQueryNode',
+    'InsertQueryNode',
+    'UpdateQueryNode',
+  ])
 })
