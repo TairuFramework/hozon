@@ -1,6 +1,6 @@
 {
   "name": "@hozon/db",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Database registry, migrations and transactions for Hozon",
   "repository": {
     "type": "git",

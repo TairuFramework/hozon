@@ -153,6 +153,10 @@
   dir: packages/db
   intents:
     - batched-key-locks
+"@hozon/db@0.5.6":
+  dir: packages/db
+  intents:
+    - prepared-queries
 "@hozon/expo@0.1.0":
   dir: packages/expo
   intents:
