@@ -6,7 +6,7 @@ import type {
   WritePriority,
 } from '@hozon/adapter'
 import { getLogger, type Logger } from '@sozai/log'
-import { Kysely, sql } from 'kysely'
+import { type Compilable, Kysely, sql } from 'kysely'
 import { type Migration, Migrator } from 'kysely/migration'
 
 import type { BatchLoader, BatchLoaderParams } from './batch-loader.js'
@@ -21,6 +21,7 @@ import {
 } from './errors.js'
 import { LoaderRegistry } from './loader-registry.js'
 import { checkStore, readAppliedMigrations } from './preflight.js'
+import { compilePrepared, type PreparedQuery } from './prepared-query.js'
 import {
   bindSyncProvider,
   type CompareDefinition,
@@ -50,6 +51,14 @@ export type BaseStoreContext = {
   provider: StoreProvider
   root: StoreProvider
   onClose(fn: () => Promise<void> | void): void
+  /**
+   * Compiles `build` once per store table prefix and key; later calls reuse it without calling
+   * `build`. Values must be `param()` placeholders, bound by name on execute.
+   */
+  preparedQuery<TDB, TRow>(
+    key: string,
+    build: (db: Kysely<TDB>) => Compilable<TRow>,
+  ): PreparedQuery<TDB, TRow>
 }
 
 type ContextExtension = object & { [Key in keyof BaseStoreContext]?: never }
@@ -163,6 +172,11 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
   #lowPriorityDB: Kysely<Record<string, unknown>>
   #storeDB: Kysely<Record<string, unknown>>
   #storePlugins = new Map<string, TablePrefixPlugin>()
+  // Plugin, then store name, then key: stores share the default plugin.
+  #preparedQueries = new WeakMap<
+    TablePrefixPlugin,
+    Map<string, Map<string, PreparedQuery<unknown, unknown>>>
+  >()
   #logger: Logger
   #migrated: Map<string, Promise<void>> = new Map()
   #loaders = new LoaderRegistry({ remember: false })
@@ -644,8 +658,19 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     provider: StoreProvider,
     assertActive?: () => void,
   ): unknown {
-    const storeDB =
-      store.unprefixedTables == null ? defaultDB : kysely.withPlugin(this.#getStorePlugin(store))
+    const plugin = this.#getStorePlugin(store)
+    const storeDB = store.unprefixedTables == null ? defaultDB : kysely.withPlugin(plugin)
+    let pluginQueries = this.#preparedQueries.get(plugin)
+    if (pluginQueries == null) {
+      pluginQueries = new Map()
+      this.#preparedQueries.set(plugin, pluginQueries)
+    }
+    let preparedQueries = pluginQueries.get(store.name)
+    if (preparedQueries == null) {
+      preparedQueries = new Map()
+      pluginQueries.set(store.name, preparedQueries)
+    }
+    const storeQueries = preparedQueries
     const base: BaseStoreContext = {
       compareWrite: async (table, row) => {
         assertActive?.()
@@ -660,6 +685,16 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
       onClose: (fn) => {
         this.#assertOpen()
         this.#closeHooks.push(fn)
+      },
+      preparedQuery: <TDB, TRow>(
+        key: string,
+        build: (db: Kysely<TDB>) => Compilable<TRow>,
+      ): PreparedQuery<TDB, TRow> => {
+        const cached = storeQueries.get(key)
+        if (cached != null) return cached as PreparedQuery<TDB, TRow>
+        const query = compilePrepared<TDB, TRow>(build(storeDB as Kysely<TDB>).compile())
+        storeQueries.set(key, query as PreparedQuery<unknown, unknown>)
+        return query
       },
     }
     const ext = this.#context?.({ provider, root: this })
