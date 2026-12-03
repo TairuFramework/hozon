@@ -1,5 +1,11 @@
 # @hozon/blob
 
+## 0.4.2
+
+### Patch Changes
+
+- Adopt @sozai/bytes for varints, byte comparisons and concatenation.
+
 ## 0.4.1
 
 ### Patch Changes

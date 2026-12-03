@@ -1,5 +1,5 @@
 [toolchain]
-channel = "1.99.1"
+channel = "1.100.1"
 profile = "minimal"
 # llvm-tools supplies libLLVM beside rust-objcopy on macOS without rustup's loader environment.
 components = ["clippy", "rustfmt", "llvm-tools"]

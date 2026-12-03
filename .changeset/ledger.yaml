@@ -42,6 +42,10 @@
   dir: packages/blob-backend
   intents:
     - blob-backend-remove-locks
+"@hozon/blob-backend@0.3.1":
+  dir: packages/blob-backend
+  intents:
+    - sozai-bytes-split
 "@hozon/blob-id@0.1.0":
   dir: packages/blob-id
   intents:
@@ -50,6 +54,10 @@
   dir: packages/blob-id
   intents:
     - blob-id-codec-code
+"@hozon/blob-id@0.2.1":
+  dir: packages/blob-id
+  intents:
+    - sozai-bytes-split
 "@hozon/blob-node-fs@0.1.0":
   dir: packages/blob-node-fs
   intents:
@@ -62,6 +70,10 @@
   dir: packages/blob-node-fs
   intents:
     - blob-node-fs-remove-locks
+"@hozon/blob-node-fs@0.3.1":
+  dir: packages/blob-node-fs
+  intents:
+    - sozai-bytes-split
 "@hozon/blob@0.1.0":
   dir: packages/blob
   intents:
@@ -83,6 +95,10 @@
   dir: packages/blob
   intents:
     - write-refreshes-release
+"@hozon/blob@0.4.2":
+  dir: packages/blob
+  intents:
+    - sozai-bytes-split
 "@hozon/conformance@0.1.0":
   dir: packages/conformance
   intents:
@@ -108,6 +124,10 @@
   dir: packages/conformance
   intents:
     - native-transactions
+"@hozon/conformance@0.3.4":
+  dir: packages/conformance
+  intents:
+    - sozai-bytes-split
 "@hozon/db@0.1.0":
   dir: packages/db
   intents:

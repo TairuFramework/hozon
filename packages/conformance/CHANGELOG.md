@@ -1,5 +1,11 @@
 # @hozon/conformance
 
+## 0.3.4
+
+### Patch Changes
+
+- Adopt @sozai/bytes for varints, byte comparisons and concatenation.
+
 ## 0.3.3
 
 ### Patch Changes

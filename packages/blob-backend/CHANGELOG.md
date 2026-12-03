@@ -1,5 +1,11 @@
 # @hozon/blob-backend
 
+## 0.3.1
+
+### Patch Changes
+
+- Adopt @sozai/bytes for varints, byte comparisons and concatenation.
+
 ## 0.3.0
 
 ### Minor Changes
