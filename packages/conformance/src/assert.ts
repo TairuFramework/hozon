@@ -1,3 +1,5 @@
+import { equalBytes } from '@sozai/bytes'
+
 export function equal(actual: unknown, expected: unknown): void {
   if (!Object.is(actual, expected)) {
     throw new Error(`Expected ${String(expected)}, received ${String(actual)}`)
@@ -26,10 +28,7 @@ function matches(actual: unknown, expected: unknown): boolean {
   }
   if (actual instanceof Uint8Array || expected instanceof Uint8Array) {
     return (
-      actual instanceof Uint8Array &&
-      expected instanceof Uint8Array &&
-      actual.length === expected.length &&
-      actual.every((value, index) => value === expected[index])
+      actual instanceof Uint8Array && expected instanceof Uint8Array && equalBytes(actual, expected)
     )
   }
   if (Array.isArray(actual) !== Array.isArray(expected)) return false

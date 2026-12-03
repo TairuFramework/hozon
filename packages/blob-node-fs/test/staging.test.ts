@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { concatBytes } from '@sozai/bytes'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import { FSBlobBackend } from '../src/fs.js'
@@ -19,11 +20,11 @@ afterEach(async () => {
 
 async function readBytes(stream: ReadableStream<Uint8Array>): Promise<Array<number>> {
   const reader = stream.getReader()
-  const bytes: Array<number> = []
+  const parts: Array<Uint8Array> = []
   while (true) {
     const { done, value } = await reader.read()
-    if (done) return bytes
-    bytes.push(...value)
+    if (done) return Array.from(concatBytes(parts))
+    parts.push(value)
   }
 }
 

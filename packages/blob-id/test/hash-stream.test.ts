@@ -1,3 +1,4 @@
+import { concatBytes } from '@sozai/bytes'
 import { describe, expect, test } from 'vitest'
 
 import { blake3Codec } from '../src/blake3.js'
@@ -23,9 +24,9 @@ function sourceOf(pieces: Array<Uint8Array>): ReadableStream<Uint8Array> {
 }
 
 async function drain(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
-  const parts: Array<number> = []
-  for await (const piece of stream) parts.push(...piece)
-  return Uint8Array.from(parts)
+  const parts: Array<Uint8Array> = []
+  for await (const piece of stream) parts.push(piece)
+  return concatBytes(parts)
 }
 
 function split(content: Uint8Array, sizes: Array<number>): Array<Uint8Array> {

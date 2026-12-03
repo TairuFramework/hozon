@@ -2,6 +2,7 @@ import type { BlobBackend } from '@hozon/blob-backend'
 import type { StoreProvider } from '@hozon/db'
 import type { BlobEntry, BlobSession, BlobStoreAPI } from '@hozon/store-blob'
 import { getBlobStore } from '@hozon/store-blob'
+import { equalBytes } from '@sozai/bytes'
 
 import {
   BlobIDMismatchError,
@@ -64,16 +65,8 @@ function transferKey(ctx: TransferContext, key: TransferKey): string {
   return ctx.codec.canonicalize(key.id)
 }
 
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false
-  }
-  return true
-}
-
 function digestsEqual(a: Array<Uint8Array>, b: Array<Uint8Array>): boolean {
-  return a.length === b.length && a.every((digest, i) => bytesEqual(digest, b[i] as Uint8Array))
+  return a.length === b.length && a.every((digest, i) => equalBytes(digest, b[i] as Uint8Array))
 }
 
 function isSafeNonNegativeInteger(value: unknown): value is number {
@@ -332,7 +325,7 @@ export async function stageChunk(ctx: TransferContext, params: StageChunkParams)
       })
     const hasher = ctx.codec.createHasher()
     hasher.update(bytes)
-    if (!bytesEqual(hasher.digest(), (session.chunks[index] as { digest: Uint8Array }).digest))
+    if (!equalBytes(hasher.digest(), (session.chunks[index] as { digest: Uint8Array }).digest))
       throw new ChunkDigestMismatchError({ id: blobID, index })
     await ctx.backend.writeChunk(session.stagingID, index * session.chunkSize, bytes)
     return session
@@ -432,7 +425,7 @@ export async function completeFetch(
     if (
       hashed === null ||
       hashed.length !== expected.contentLength ||
-      !bytesEqual(hashed.digest, expected.digest)
+      !equalBytes(hashed.digest, expected.digest)
     ) {
       await store.deleteSession(blobID, owner)
       cleanups.push(afterCommit(ctx, tx, () => abortQuietly(ctx.backend, session.stagingID)))

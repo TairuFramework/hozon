@@ -31,6 +31,7 @@
     "@hozon/blob-backend": "workspace:^"
   },
   "devDependencies": {
+    "@sozai/bytes": "catalog:",
     "@types/node": "catalog:",
     "del-cli": "catalog:",
     "vitest": "catalog:"
