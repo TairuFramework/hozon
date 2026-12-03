@@ -1,5 +1,11 @@
 # @hozon/store-telemetry
 
+## 0.4.2
+
+### Patch Changes
+
+- Publish against `@sozai/codec` 0.5 and `@sozai/json` 0.4, so consumers on the split get one copy of each.
+
 ## 0.4.1
 
 ### Patch Changes

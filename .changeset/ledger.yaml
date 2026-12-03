@@ -197,6 +197,10 @@
   dir: packages/logtape
   intents:
     - reject-conflicting-store-registration
+"@hozon/logtape@0.4.1":
+  dir: packages/logtape
+  intents:
+    - sozai-split-republish
 "@hozon/native@0.1.0":
   dir: packages/native
   intents:
@@ -241,6 +245,10 @@
   dir: packages/otel
   intents:
     - reject-conflicting-store-registration
+"@hozon/otel@0.4.1":
+  dir: packages/otel
+  intents:
+    - sozai-split-republish
 "@hozon/postgres@0.1.0":
   dir: packages/postgres
   intents:
@@ -281,6 +289,10 @@
   dir: packages/store-blob
   intents:
     - store-blob-transaction-locking
+"@hozon/store-blob@0.5.1":
+  dir: packages/store-blob
+  intents:
+    - sozai-split-republish
 "@hozon/store-log@0.1.0":
   dir: packages/store-log
   intents:
@@ -297,6 +309,10 @@
   dir: packages/store-log
   intents:
     - reject-conflicting-store-registration
+"@hozon/store-log@0.4.2":
+  dir: packages/store-log
+  intents:
+    - sozai-split-republish
 "@hozon/store-telemetry@0.1.0":
   dir: packages/store-telemetry
   intents:
@@ -313,3 +329,7 @@
   dir: packages/store-telemetry
   intents:
     - reject-conflicting-store-registration
+"@hozon/store-telemetry@0.4.2":
+  dir: packages/store-telemetry
+  intents:
+    - sozai-split-republish
