@@ -1,9 +1,7 @@
+import { equalBytes } from '@sozai/bytes'
+
 import { InvalidBlobIDError } from './errors.js'
 import { BLOB_ID_ALPHABET, type BlobIDCodec, type BlobIDInfo } from './types.js'
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((byte, i) => byte === b[i])
-}
 
 /** Throw an `Error` describing the first contract violation of `codec` over `samples`. */
 export function checkCodecConformance(codec: BlobIDCodec, samples: Array<BlobIDInfo>): void {
@@ -40,7 +38,7 @@ export function checkCodecConformance(codec: BlobIDCodec, samples: Array<BlobIDI
         `${label}: decode changed contentLength ${sample.contentLength} to ${decoded.contentLength}`,
       )
     }
-    if (!bytesEqual(decoded.digest, sample.digest)) {
+    if (!equalBytes(decoded.digest, sample.digest)) {
       throw new Error(`${label}: decode changed digest`)
     }
   }

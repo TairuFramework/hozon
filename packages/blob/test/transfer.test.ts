@@ -1,5 +1,6 @@
 import type { BlobBackend } from '@hozon/blob-backend'
 import type { BlobIDCodec } from '@hozon/blob-id'
+import { concatBytes } from '@sozai/bytes'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { TransferManifest } from '../src/index.js'
@@ -68,13 +69,7 @@ async function sourceBlob(
 async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   const parts: Array<Uint8Array> = []
   for await (const part of stream) parts.push(part)
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
-  let offset = 0
-  for (const part of parts) {
-    out.set(part, offset)
-    offset += part.length
-  }
-  return out
+  return concatBytes(parts)
 }
 
 describe.each(backendFactories)('transfer ($name)', (factory) => {

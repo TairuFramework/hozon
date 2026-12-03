@@ -1,16 +1,17 @@
+import { concatBytes } from '@sozai/bytes'
 import { expect, test, vi } from 'vitest'
 
 import { MemoryBlobBackend } from '../src/memory.js'
 
 async function readBytes(stream: ReadableStream<Uint8Array>): Promise<Array<number>> {
   const reader = stream.getReader()
-  const bytes: Array<number> = []
+  const parts: Array<Uint8Array> = []
   while (true) {
     const { done, value } = await reader.read()
     if (done) {
-      return bytes
+      return Array.from(concatBytes(parts))
     }
-    bytes.push(...value)
+    parts.push(value)
   }
 }
 

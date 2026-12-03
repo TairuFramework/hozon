@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BlobBackend } from '@hozon/blob-backend'
 import { MemoryBlobBackend } from '@hozon/blob-backend'
+import { concatBytes } from '@sozai/bytes'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { FSBlobBackend } from '../src/fs.js'
@@ -17,15 +18,7 @@ async function drain(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
     if (done) break
     if (value != null) parts.push(value)
   }
-  let length = 0
-  for (const part of parts) length += part.length
-  const out = new Uint8Array(length)
-  let offset = 0
-  for (const part of parts) {
-    out.set(part, offset)
-    offset += part.length
-  }
-  return out
+  return concatBytes(parts)
 }
 
 async function writeBlob(

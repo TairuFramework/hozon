@@ -1,5 +1,6 @@
 import { blake3 } from '@noble/hashes/blake3.js'
-import { decodeVarint, encodeVarint, fromB32, toB32 } from '@sozai/codec'
+import { concatBytes, decodeVarint, encodeVarint } from '@sozai/bytes'
+import { fromB32, toB32 } from '@sozai/codec'
 
 import { InvalidBlobIDError } from './errors.js'
 import type { BlobHasher, BlobIDCodec, BlobIDInfo } from './types.js'
@@ -14,11 +15,7 @@ function encode(info: BlobIDInfo): string {
     throw new RangeError(`Expected a ${DIGEST_LENGTH}-byte digest, got ${info.digest.length}`)
   }
   const length = encodeVarint(info.contentLength)
-  const bytes = new Uint8Array(CODE_PREFIX.length + length.length + DIGEST_LENGTH)
-  bytes.set(CODE_PREFIX, 0)
-  bytes.set(length, CODE_PREFIX.length)
-  bytes.set(info.digest, CODE_PREFIX.length + length.length)
-  return toB32(bytes)
+  return toB32(concatBytes([CODE_PREFIX, length, info.digest]))
 }
 
 function decode(id: string): BlobIDInfo {

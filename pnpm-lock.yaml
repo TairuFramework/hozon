@@ -216,12 +216,15 @@ catalogs:
     '@sozai/async':
       specifier: ^0.4.5
       version: 0.4.5
+    '@sozai/bytes':
+      specifier: ^0.1.0
+      version: 0.1.0
     '@sozai/codec':
-      specifier: ^0.4.5
-      version: 0.4.5
+      specifier: ^0.5.0
+      version: 0.5.0
     '@sozai/json':
-      specifier: ^0.3.0
-      version: 0.3.0
+      specifier: ^0.4.0
+      version: 0.4.0
     '@sozai/log':
       specifier: ^0.4.0
       version: 0.4.0
@@ -327,6 +330,9 @@ importers:
       '@hozon/store-blob':
         specifier: workspace:^
         version: link:../store-blob
+      '@sozai/bytes':
+        specifier: 'catalog:'
+        version: 0.1.0
       '@sozai/runtime':
         specifier: 'catalog:'
         version: 0.1.1
@@ -342,7 +348,7 @@ importers:
         version: link:../postgres
       '@sozai/codec':
         specifier: 'catalog:'
-        version: 0.4.5
+        version: 0.5.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -355,6 +361,9 @@ importers:
 
   packages/blob-backend:
     devDependencies:
+      '@sozai/bytes':
+        specifier: 'catalog:'
+        version: 0.1.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -370,9 +379,12 @@ importers:
       '@noble/hashes':
         specifier: 'catalog:'
         version: 2.4.0
+      '@sozai/bytes':
+        specifier: 'catalog:'
+        version: 0.1.0
       '@sozai/codec':
         specifier: 'catalog:'
-        version: 0.4.5
+        version: 0.5.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -390,6 +402,9 @@ importers:
         specifier: workspace:^
         version: link:../blob-backend
     devDependencies:
+      '@sozai/bytes':
+        specifier: 'catalog:'
+        version: 0.1.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -414,6 +429,9 @@ importers:
       '@hozon/store-telemetry':
         specifier: workspace:^
         version: link:../store-telemetry
+      '@sozai/bytes':
+        specifier: 'catalog:'
+        version: 0.1.0
     devDependencies:
       '@hozon/node-sqlite':
         specifier: workspace:^
@@ -488,7 +506,7 @@ importers:
         version: link:../store-log
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@sozai/log':
         specifier: 'catalog:'
         version: 0.4.0(@logtape/logtape@2.4.3)
@@ -572,7 +590,7 @@ importers:
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@sozai/log':
         specifier: 'catalog:'
         version: 0.4.0(@logtape/logtape@2.4.3)
@@ -675,7 +693,7 @@ importers:
         version: link:../db
       '@sozai/codec':
         specifier: 'catalog:'
-        version: 0.4.5
+        version: 0.5.0
     devDependencies:
       '@hozon/node-sqlite':
         specifier: workspace:^
@@ -703,10 +721,10 @@ importers:
         version: link:../db
       '@sozai/codec':
         specifier: 'catalog:'
-        version: 0.4.5
+        version: 0.5.0
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
     devDependencies:
       '@hozon/node-sqlite':
         specifier: workspace:^
@@ -737,7 +755,7 @@ importers:
         version: link:../db
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
     devDependencies:
       '@hozon/node-sqlite':
         specifier: workspace:^
@@ -2405,11 +2423,14 @@ packages:
   '@sozai/async@0.4.5':
     resolution: {integrity: sha512-NdshdBGcm5IYjkwVPnOLszmb/6Hf3IFLEp0l5csbOpAmd3Jtb3mJ8tBqs32dGIIRU9/qad6ptQgXGaWOU40rjg==}
 
-  '@sozai/codec@0.4.5':
-    resolution: {integrity: sha512-vOXAx73UH5eJfTwcyqa/QQmBC7wC2BWDrOyqfVUo+0xzPhE6qFYaw7AYZZP7Uw8Q0+yoFoCln/RNrRY3CRPAmw==}
+  '@sozai/bytes@0.1.0':
+    resolution: {integrity: sha512-ADQhbN6mHjc7XePBh2W1Bo/fyTHSITRGlzgWmldcrbdmWIfNrf7LUpkrhB5b2u1rN/ijy8MFlEnl0ZRXwnwskg==}
 
-  '@sozai/json@0.3.0':
-    resolution: {integrity: sha512-ArThPadz4kZjDqVnHI+UROwervbL9riIEYQ4b0g9e9mtA22EZ54lvNgsNvEUHL+oK53tlhgmHsgO2w5FwCTrhg==}
+  '@sozai/codec@0.5.0':
+    resolution: {integrity: sha512-yhZYnhdHFmT+qGLe3C43DQe6vu0VJUJXHWtBiDcT3Sl+0X5y8fAXTfzclPXE8j6wCNMXqlsew5LZbFfZwos1Yw==}
+
+  '@sozai/json@0.4.0':
+    resolution: {integrity: sha512-9x89FjWwdlftCp844MtQc/B40Hej/NghRFXcDhp0iIWGPy0PGYIsBJqELaYH1LDxyWAgo1UkgKhootyTjn4hvw==}
 
   '@sozai/log@0.4.0':
     resolution: {integrity: sha512-t/r0WfnC3n94s21pw3/2YV/C/0WTKzbrtsNGv8gNdDeKBFJ0a9jYEo8MBpcLr1c1zn15S5k3Gpt9sf3VvFGPEQ==}
@@ -6976,11 +6997,13 @@ snapshots:
 
   '@sozai/async@0.4.5': {}
 
-  '@sozai/codec@0.4.5':
-    dependencies:
-      '@sozai/json': 0.3.0
+  '@sozai/bytes@0.1.0': {}
 
-  '@sozai/json@0.3.0': {}
+  '@sozai/codec@0.5.0': {}
+
+  '@sozai/json@0.4.0':
+    dependencies:
+      '@sozai/codec': 0.5.0
 
   '@sozai/log@0.4.0(@logtape/logtape@2.4.3)':
     dependencies:

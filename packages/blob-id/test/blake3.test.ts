@@ -1,5 +1,6 @@
-import { concatBytes, hexToBytes } from '@noble/hashes/utils.js'
-import { encodeVarint, fromB32, toB32 } from '@sozai/codec'
+import { hexToBytes } from '@noble/hashes/utils.js'
+import { concatBytes, encodeVarint } from '@sozai/bytes'
+import { fromB32, toB32 } from '@sozai/codec'
 import { describe, expect, test } from 'vitest'
 
 import { blake3Codec } from '../src/blake3.js'
@@ -43,7 +44,7 @@ describe('blake3Codec', () => {
       const digest = sample(3).digest
       const bytes = fromB32(blake3Codec.encode({ digest, contentLength }))
       expect(bytes).toEqual(
-        concatBytes(encodeVarint(BLAKE3_CODE), encodeVarint(contentLength), digest),
+        concatBytes([encodeVarint(BLAKE3_CODE), encodeVarint(contentLength), digest]),
       )
       expect(blake3Codec.decode(blake3Codec.encode({ digest, contentLength }))).toEqual({
         digest,
@@ -55,10 +56,10 @@ describe('blake3Codec', () => {
   test('rejects a different codec code', () => {
     const digest = sample(3).digest
     for (const code of [0x00, 0x12, 0x1f]) {
-      const id = toB32(concatBytes(encodeVarint(code), encodeVarint(300), digest))
+      const id = toB32(concatBytes([encodeVarint(code), encodeVarint(300), digest]))
       expect(() => blake3Codec.decode(id), String(code)).toThrow(InvalidBlobIDError)
     }
-    const bare = toB32(concatBytes(encodeVarint(300), digest))
+    const bare = toB32(concatBytes([encodeVarint(300), digest]))
     expect(() => blake3Codec.decode(bare)).toThrow(InvalidBlobIDError)
   })
 
@@ -67,7 +68,7 @@ describe('blake3Codec', () => {
     expect(digest).toEqual(hexToBytes(EMPTY_HEX))
     const id = blake3Codec.encode({ digest, contentLength: 0 })
     expect(id).toBe(
-      toB32(concatBytes(encodeVarint(BLAKE3_CODE), encodeVarint(0), hexToBytes(EMPTY_HEX))),
+      toB32(concatBytes([encodeVarint(BLAKE3_CODE), encodeVarint(0), hexToBytes(EMPTY_HEX)])),
     )
     expect(blake3Codec.decode(id)).toEqual({ digest: hexToBytes(EMPTY_HEX), contentLength: 0 })
   })
@@ -94,7 +95,9 @@ describe('blake3Codec', () => {
 
   test('rejects invalid IDs', () => {
     const valid = blake3Codec.encode(sample(1))
-    const short = toB32(concatBytes(encodeVarint(BLAKE3_CODE), encodeVarint(1), new Uint8Array(31)))
+    const short = toB32(
+      concatBytes([encodeVarint(BLAKE3_CODE), encodeVarint(1), new Uint8Array(31)]),
+    )
     const bad = ['', 'x', '!!', short, `${valid}aa`, `${valid}a`]
     for (const id of bad) {
       expect(() => blake3Codec.decode(id), id).toThrow(InvalidBlobIDError)

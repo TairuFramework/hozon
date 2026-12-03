@@ -28,6 +28,7 @@
     "test:unit": "vitest run"
   },
   "devDependencies": {
+    "@sozai/bytes": "catalog:",
     "@types/node": "catalog:",
     "del-cli": "catalog:",
     "vitest": "catalog:"
