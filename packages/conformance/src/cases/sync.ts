@@ -216,7 +216,6 @@ const cases: Array<ConformanceCase> = [
         const holder = withKeyLock(tx, 'sync_rows', [a], async (locked) => {
           entered.resolve()
           await release.promise
-          // An unsorted contender takes b while waiting for a and deadlocks this extension.
           await withKeyLock(locked, 'sync_rows', [b], async () => {})
         })
         await entered.promise
@@ -381,7 +380,6 @@ const cases: Array<ConformanceCase> = [
   },
 ]
 
-// Portable runners need their own deadline, independent of the test framework.
 export const syncCases: Array<ConformanceCase> = cases.map((entry) => ({
   name: entry.name,
   async run(ctx) {

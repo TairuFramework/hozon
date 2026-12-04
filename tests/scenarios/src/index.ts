@@ -39,7 +39,6 @@ export type Telemetry = {
 
 type ExpectedLog = { level: LogLevel; message: string; step: number }
 
-// Deterministic payloads, checked field by field in both phases so verify detects corruption.
 const PAYLOAD = { text: '雪 🦊 café', nested: { list: [1, null, true, { deep: 'é' }] } }
 const TRACED_LOGS: Array<ExpectedLog> = [
   { level: 'info', message: 'scenario started', step: 1 },
@@ -64,7 +63,6 @@ function fail(message: string): never {
   throw new Error(message)
 }
 
-/** Key-order independent JSON (Postgres jsonb does not preserve key order). */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical)
   if (value !== null && typeof value === 'object') {
@@ -107,7 +105,6 @@ async function runChecks(checks: Array<Check>): Promise<Array<ConformanceResult>
   return results
 }
 
-/** Queries every scenario log of the run, traced and untraced, in chronological order. */
 async function runLogs(log: LogStore, runID: string): Promise<Array<StoredLog>> {
   return (await log.queryLogs({ categoryPrefix: ['scenario', runID], limit: 100 })).logs
 }
@@ -171,7 +168,6 @@ function traceChecks(stores: Stores, runID: string, traceID: () => string): Arra
         expectEqual(untraced.length, 1, 'untraced log count')
         expectLog(untraced[0] as StoredLog, UNTRACED_LOG, runID)
         if (untraced[0]?.spanID !== undefined) fail('untraced log has a span ID')
-        // Chronological order: the untraced log was emitted after the span's logs.
         expectEqual(logs.at(-1)?.message, UNTRACED_LOG.message, 'last run log')
         const timestamps = logs.map((entry) => entry.timestamp)
         if (timestamps.some((time, index) => index > 0 && time < (timestamps[index - 1] ?? 0))) {
@@ -260,7 +256,6 @@ async function writePhase(db: HozonDB, runID: string): Promise<Array<Conformance
         })
         logger.info(UNTRACED_LOG.message, logProperties(runID, UNTRACED_LOG.step))
         await sink.flush()
-        // The global provider is a proxy; flush the registered delegate (see setupTelemetry).
         const provider = trace.getTracerProvider() as { getDelegate?: () => unknown }
         const delegate = (provider.getDelegate?.() ?? provider) as {
           forceFlush?: () => Promise<void>
@@ -312,11 +307,6 @@ async function verifyPhase(db: HozonDB, runID: string): Promise<Array<Conformanc
   ]
 }
 
-/**
- * Runs the shared store scenario. The caller registers a tracer provider and context
- * manager globally first (see `setupTelemetry`); `write` and `verify` run against the same
- * database, typically across a reopen, reload or restart.
- */
 export async function runStoreScenario(
   params: RunStoreScenarioParams,
 ): Promise<Array<ConformanceResult>> {
@@ -325,7 +315,6 @@ export async function runStoreScenario(
     : await verifyPhase(params.db, params.runID)
 }
 
-/** Registers `contextManager` and a provider exporting to the database's telemetry store. */
 export async function setupTelemetry(params: SetupTelemetryParams): Promise<Telemetry> {
   const { telemetry } = await getStores(params.db)
   const provider = new TracerProvider({

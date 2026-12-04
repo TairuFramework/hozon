@@ -5,7 +5,6 @@ import type { StoredSpan } from '@hozon/store-telemetry'
 // biome-ignore lint/suspicious/noExplicitAny: raw access to tables created by the tests.
 export type RawDB = Kysely<any>
 
-/** A migration-free store exposing the database's Kysely instance, for raw inspection. */
 export const rawStore: StoreDefinition<unknown, RawDB> = {
   name: 'raw',
   migrations: {},
@@ -52,7 +51,6 @@ export function sampleSpan(
   }
 }
 
-/** Names of the base tables in the database, sorted. */
 export async function tableNames(db: RawDB): Promise<Array<string>> {
   const tables = await db.introspection.getTables()
   return tables.map((table) => table.name).sort()

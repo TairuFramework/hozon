@@ -1,6 +1,5 @@
 import type { NativeValue } from '@hozon/adapter'
 
-/** Copy bind parameters into SQLite's supported scalar types. */
 export function serialize(parameters: Array<unknown>): Array<NativeValue> {
   return parameters.map((value): NativeValue => {
     if (value === null || value === undefined) return null

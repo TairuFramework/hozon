@@ -21,7 +21,6 @@ export type NativeDialectParams = {
   database: Promise<NativeDBHandle>
   destroy: () => Promise<void>
   priority?: WritePriority
-  /** Optional JS wait bound. Pending and late native grants are abandoned. */
   admissionTimeoutMs?: number
 }
 
@@ -87,8 +86,6 @@ export class NativeDriver implements Driver {
               new Promise<never>((_resolve, reject) => {
                 timer = setTimeout(() => {
                   expired = true
-                  // Promise.race observes the abandoned wait's rejection.
-                  // Cleanup failure must not replace expiry.
                   void this.#params.sqlite.abandon(database, pending.admissionID).catch(() => {})
                   reject(new Error('Native admission wait expired'))
                 }, timeoutMs)
@@ -130,7 +127,6 @@ export class NativeDriver implements Driver {
   }
 }
 
-/** Ignore comments and quoted text when classifying raw statements and CTEs. */
 export function queryMode(compiled: CompiledQuery): 'read' | 'write' {
   if (compiled.query.kind === 'SelectQueryNode') return 'read'
   if (compiled.query.kind !== 'RawNode') return 'write'

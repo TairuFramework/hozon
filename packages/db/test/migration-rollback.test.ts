@@ -16,7 +16,6 @@ test('a failed SQLite migration rolls back its DDL and retries cleanly', async (
       '0-init': {
         async up(query) {
           attempts++
-          // No `ifNotExists`: a leftover table from the failed attempt would break the retry.
           await query.schema.createTable('flaky_items').addColumn('id', 'integer').execute()
           if (attempts === 1) throw new Error('migration failed after DDL')
         },

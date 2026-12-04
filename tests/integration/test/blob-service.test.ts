@@ -39,7 +39,6 @@ function bytesOf(length: number, seed = 0): Uint8Array {
 describe.each(backends())('blob service ($name)', (backend) => {
   const databases: Array<HozonDB> = []
 
-  // Each call opens a fresh database and a fresh in-memory byte backend.
   async function openService(): Promise<{ service: BlobService; store: BlobStoreAPI }> {
     const db = new HozonDB({ adapter: await backend.createAdapter() })
     databases.push(db)

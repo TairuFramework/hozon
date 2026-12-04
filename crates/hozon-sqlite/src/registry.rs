@@ -1,6 +1,3 @@
-//! Registry lifecycle operations share one process-wide control thread. A slow
-//! open or close causes head-of-line blocking for lifecycle work on other databases;
-//! their active writer and reader queues continue independently.
 use crate::{
     Admission, AdmissionID, Callback, DBID, Error, Mode, OpenOptions, QueryResult, Result, Stats,
     TxID, Value, WritePriority,
@@ -29,7 +26,6 @@ fn identity(path: &Path) -> Result<(u64, u64)> {
     Ok((metadata.dev(), metadata.ino()))
 }
 
-/// Handles are registry-scoped; file ownership is process-wide across registries.
 #[derive(Default)]
 pub struct Registry {
     databases: Arc<Mutex<HashMap<DBID, Arc<Engine>>>>,
@@ -45,7 +41,6 @@ impl Registry {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Deliver a host-side validation failure exactly once on the control thread.
     pub fn fail_async<T: Send + 'static>(&self, callback: Callback<T>, error: Error) {
         Completion::new(callback).fail_async(error);
     }
@@ -66,7 +61,6 @@ impl Registry {
         }));
     }
     fn open_inner(&self, path: impl AsRef<Path>, options: OpenOptions) -> Result<DBID> {
-        // rusqlite converts this to i32 milliseconds with expect(), so validate first.
         if options.busy_timeout.as_millis() > i32::MAX as u128 {
             return Err(Error::InvalidInput(
                 "busy timeout exceeds SQLite's i32 millisecond range".into(),
@@ -146,11 +140,9 @@ impl Registry {
     fn engine(&self, db: DBID) -> Result<Arc<Engine>> {
         lock(&self.databases).get(&db).cloned().ok_or(Error::Closed)
     }
-    /// Whether this open database expires queued admissions.
     pub fn admission_expiry(&self, db: DBID) -> Result<bool> {
         Ok(self.engine(db)?.admission_expiry())
     }
-    /// Close all databases present when the control thread reaches this barrier.
     pub fn close_all_async(&self, callback: Callback<()>) {
         let registry = self.clone();
         let reply = Completion::new(callback);
@@ -216,8 +208,6 @@ impl Registry {
     ) {
         self.begin_write_pending_labeled_async(db, timeout, label, callback);
     }
-    /// Submit admission and return its ID immediately, so a host can abandon it
-    /// before the grant callback arrives. The callback still completes exactly once.
     pub fn begin_write_pending_labeled_async(
         &self,
         db: DBID,
@@ -227,7 +217,6 @@ impl Registry {
     ) -> AdmissionID {
         self.begin_write_with_priority_async(db, timeout, label, WritePriority::High, callback)
     }
-    /// Submit a prioritised admission. Existing begin methods default to high priority.
     pub fn begin_write_with_priority_async(
         &self,
         db: DBID,
@@ -279,13 +268,6 @@ impl Registry {
     ) -> Result<QueryResult> {
         wait(|cb| self.execute_async(db, tx_id, sql, params, mode, cb))
     }
-    /// Execute an autocommit read on this thread, without a worker queue or wait.
-    /// One dedicated connection per database supplements `OpenOptions::readers`.
-    /// Concurrent sync callers receive `Error::SyncReadBusy` immediately and may
-    /// fall back to `execute_async`. SQLite's configured busy timeout still applies.
-    /// Transaction reads must use the existing async path to see uncommitted writes;
-    /// every `Some(tx_id)` (including zero) returns `Error::SyncReadTransaction`.
-    /// Hosts must use a background thread: this method performs SQLite work inline.
     pub fn execute_read_sync(
         &self,
         db: DBID,
@@ -308,7 +290,6 @@ impl Registry {
             engine.execute(tx_id, sql.to_owned(), params.to_vec(), mode, reply)
         });
     }
-    /// Queue Rust work in FIFO order with the active transaction's statements.
     pub fn run_in_transaction_async<T: Send + 'static>(
         &self,
         db: DBID,
@@ -320,7 +301,6 @@ impl Registry {
             engine.job(tx, Box::new(Job { db, tx, job, reply }));
         });
     }
-    /// Blocking convenience for Rust integration tests; never use at a host boundary.
     #[cfg(feature = "test-util")]
     pub fn run_in_transaction<T: Send + 'static>(
         &self,
@@ -375,7 +355,6 @@ mod tests {
     fn fail_async_delivers_original_error_once_on_control_thread() {
         let registry = Registry::new();
         let (send, receive) = mpsc::channel();
-        // Keep a sender alive so a duplicate check must wait for the full window.
         let retained = send.clone();
         registry.fail_async(
             Box::new(move |result: Result<()>| {

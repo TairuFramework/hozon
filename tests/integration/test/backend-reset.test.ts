@@ -33,7 +33,6 @@ describe.each(backends())('$name conformance reset', (backend) => {
     await fresh.close()
     await db.close()
 
-    // Final cleanup still drops the reused database; a later test starts fresh.
     await backend.cleanup()
     const next = new HozonDB({ adapter: await backend.createAdapter() })
     expect(backend.location()).not.toBe(location)

@@ -7,7 +7,6 @@ const headers = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 }
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [sqlocal(), react()],
   define: {

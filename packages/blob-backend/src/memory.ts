@@ -1,13 +1,9 @@
 import type { BlobBackend, BlobRange } from './backend.js'
 
-// In-memory BlobBackend for tests and ephemeral use. Staging and committed
-// bytes live in Maps; nothing is persisted.
 type StagingSegment = { offset: number; bytes: Uint8Array }
 type StagingArea = { segments: Array<StagingSegment>; modifiedAt: Date }
 
 export class MemoryBlobBackend implements BlobBackend {
-  // Staging holds offset-addressed segments so sequential writes (createStaging)
-  // and out-of-order chunk writes (writeChunk) share one assembly path.
   #staging = new Map<string, StagingArea>()
   #committedAt = new Map<string, Date>()
   #committed = new Map<string, Uint8Array>()
@@ -97,7 +93,6 @@ export class MemoryBlobBackend implements BlobBackend {
     this.#committedAt.delete(key)
   }
 
-  // In-memory bytes have no addressable location.
   async getURL(_key: string): Promise<string | null> {
     return null
   }

@@ -2,10 +2,6 @@ import type { BlobIDCodec, HashResult } from './types.js'
 
 export type HashStreamParams = { codec: BlobIDCodec; chunkSize: number }
 
-/**
- * Pass-through transform computing the whole-content digest and a digest per
- * `chunkSize` chunk. Memory is bounded to the incoming piece.
- */
 export function hashStream(params: HashStreamParams): {
   transform: TransformStream<Uint8Array, Uint8Array>
   result: Promise<HashResult>
@@ -20,7 +16,6 @@ export function hashStream(params: HashStreamParams): {
     resolve = res
     reject = rej
   })
-  // Callers may never await result when they abandon the stream.
   result.catch(() => {})
 
   const whole = codec.createHasher()
@@ -29,7 +24,6 @@ export function hashStream(params: HashStreamParams): {
   let currentLength = 0
   let contentLength = 0
 
-  // `cancel` is in the Streams spec but missing from the bundled DOM typings.
   const transformer: Transformer<Uint8Array, Uint8Array> & { cancel(reason?: unknown): void } = {
     transform(piece, controller) {
       try {

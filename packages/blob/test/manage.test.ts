@@ -72,7 +72,6 @@ describe.each(backendFactories)('manage ($name)', (factory) => {
     expect(await listStaging(backend)).toEqual([])
   })
 
-  // Forces the lock order of one write and one delete of the same blob.
   describe.each(['write-first', 'delete-first'] as const)(
     'concurrent write and delete (%s)',
     (order) => {

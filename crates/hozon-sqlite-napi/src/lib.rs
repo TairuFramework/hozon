@@ -1,4 +1,3 @@
-//! Optional standalone addon over the reusable, nonblocking SQLite API.
 pub mod api;
 pub use api::{BeginOptions, NativeOpenOptions, registry};
 

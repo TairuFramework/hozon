@@ -8,7 +8,6 @@ export function blobStoreMigrations(ctx: MigrationContext): Record<string, Migra
         await db.schema
           .createTable('blob_entries')
           .addColumn('blob_id', ctx.types.text, (column) => column.notNull().primaryKey())
-          // Byte lengths and epoch milliseconds can exceed int32.
           .addColumn('content_length', ctx.types.bigint, (column) => column.notNull())
           .addColumn('encrypted', 'integer', (column) => column.notNull().defaultTo(0))
           .addColumn('key_id', ctx.types.text)
@@ -71,7 +70,6 @@ export function blobStoreMigrations(ctx: MigrationContext): Record<string, Migra
             (constraint) => constraint.onDelete('cascade'),
           )
           .execute()
-        // Partial entries predate sessions and cannot be resumed: drop their progress.
         await db
           .deleteFrom('blob_transfers')
           .where(
@@ -94,7 +92,6 @@ export function blobStoreMigrations(ctx: MigrationContext): Record<string, Migra
           .where('state', '=', 'partial')
           .execute()
       },
-      // The backfill (partial entries reset to remote-only, manifests dropped) is not reversible.
       async down(db) {
         await db.schema.dropTable('blob_transfer_sessions').execute()
         await db.schema.alterTable('blob_entries').dropColumn('content_type').execute()

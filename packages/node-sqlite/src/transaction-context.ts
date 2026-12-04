@@ -11,7 +11,6 @@ export function createTransactionContext(): TransactionContext {
         try {
           return await fn()
         } finally {
-          // Async tasks can inherit this state and outlive the callback.
           state.active = false
         }
       })

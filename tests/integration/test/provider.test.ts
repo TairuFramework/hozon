@@ -18,7 +18,6 @@ describe.each(backends())('$name', (backend) => {
   })
 
   test('resolveDB opens a working database from its path or URL', async () => {
-    // Create the database through the backend, then resolve it from its location string.
     await (await backend.createAdapter()).close?.()
     const db = resolveDB(backend.location(), { tablePrefix: 'resolved' })
     databases.push(db)

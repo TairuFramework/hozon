@@ -17,7 +17,6 @@ class PriorityDialectAdapter extends SqliteAdapter {
   }
 }
 
-// Only model priority admission here; driver fairness and FIFO belong in Expo's tests.
 class MemoryAdapter extends AbstractSQLiteAdapter {
   #database = new DatabaseSync(':memory:')
   #held = false
@@ -98,7 +97,6 @@ test('transaction priority views share one queue and release before commit hooks
       order.push('high')
     })
     expect(order).toEqual([])
-    // Let both Kysely drivers reach their shared connection queue.
     await new Promise<void>((resolve) => setImmediate(resolve))
     release.resolve()
     await Promise.all([holder, low, high])

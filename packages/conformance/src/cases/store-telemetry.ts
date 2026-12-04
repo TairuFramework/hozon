@@ -93,7 +93,6 @@ export const storeTelemetryCases: Array<ConformanceCase> = [
         span('c', 'c', 1),
         span('d', 'd', 5),
       ])
-      // Keep-set calls in one transaction are serialized in call order.
       const counts = await db.withTransaction(async (tx) => {
         const txStore = await getTelemetryStore(tx)
         return Promise.all([

@@ -12,24 +12,17 @@ import { inject } from 'vitest'
 export type BackendName = 'node-sqlite' | 'postgres'
 
 export type OpenOptions = {
-  /** node-sqlite only. */
   pragmas?: SQLitePragmas
-  /** Postgres only, merged over the backend's defaults. */
   postgres?: PostgresAdapterParams['options']
 }
 
 export type Backend = {
   name: BackendName
   capabilities: ConformanceCapabilities
-  /** Creates a fresh, empty database and opens an adapter on it. */
   createAdapter(options?: OpenOptions): Promise<Adapter>
-  /** Opens another adapter on the database created last. */
   reopen(options?: OpenOptions): Promise<Adapter>
-  /** File path or connection URL of the database created last. */
   location(): string
-  /** Closes adapters and clears the current database for the next conformance case. */
   reset(): Promise<void>
-  /** Closes every adapter opened through this backend and removes every database it created. */
   cleanup(): Promise<void>
 }
 
@@ -42,7 +35,6 @@ declare module 'vitest' {
 
 const BACKEND_NAMES: Array<BackendName> = ['node-sqlite', 'postgres']
 
-/** Backends named by `HOZON_INTEGRATION_BACKENDS` (comma-separated), both by default. */
 export function selectedBackends(): Array<BackendName> {
   const value = process.env.HOZON_INTEGRATION_BACKENDS?.trim()
   if (!value) return BACKEND_NAMES
@@ -57,11 +49,6 @@ export function selectedBackends(): Array<BackendName> {
 
 export type PostgresServer = { url: string; stop(): Promise<void> }
 
-/**
- * Resolves the Postgres server for the run: `HOZON_POSTGRES_URL` when set, otherwise a
- * testcontainers `postgres:18-alpine`. Returns `null` (Postgres skipped) when neither is
- * available, and throws instead when `CI=true`.
- */
 export async function startPostgres(): Promise<PostgresServer | null> {
   const url = process.env.HOZON_POSTGRES_URL?.trim()
   if (url) return { url, stop: async () => {} }
@@ -173,8 +160,6 @@ function createPostgresBackend(serverURL: string): Backend {
       if (current === undefined) return
       const client = postgres(current, { max: 1, onnotice: () => {} })
       try {
-        // Conformance uses the default schema. Keep a real database per backend,
-        // but remove all case state without copying a database template for every case.
         await client.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public').simple()
         reusable = true
       } finally {
@@ -198,10 +183,6 @@ function fail(message: string): never {
   throw new Error(message)
 }
 
-/**
- * The backends of this run, for `describe.each`. Postgres is absent when it was not
- * selected or no server was available (see `startPostgres`).
- */
 export function backends(): Array<Backend> {
   const postgresURL = inject('postgresURL')
   return selectedBackends().flatMap((name): Array<Backend> => {
@@ -210,7 +191,6 @@ export function backends(): Array<Backend> {
   })
 }
 
-/** Backends restricted to `names`, for scenarios that apply to one backend only. */
 export function backendsNamed(...names: Array<BackendName>): Array<Backend> {
   return backends().filter((backend) => names.includes(backend.name))
 }

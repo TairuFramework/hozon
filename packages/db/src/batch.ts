@@ -5,7 +5,6 @@ export type BatchReadOptions = { batchLimit?: number }
 
 export type IterateBatchesOptions = { batchSize: number; signal?: AbortSignal }
 
-/** Throws if `size` exceeds `batchLimit ?? max`, or if `batchLimit` is invalid or above `max`. */
 export function assertBatchSize(size: number, max: number, batchLimit?: number): void {
   if (
     batchLimit != null &&
@@ -17,10 +16,6 @@ export function assertBatchSize(size: number, max: number, batchLimit?: number):
   if (size > limit) throw new BatchLimitError(size, limit)
 }
 
-/**
- * Dedupes `keys`, loads them in sequential chunks of `batchSize` and yields each chunk with
- * its results. Checks `signal` before each chunk.
- */
 export async function* iterateBatches<TKey, TValue>(
   keys: Iterable<TKey>,
   load: (chunk: Array<TKey>) => Promise<Map<TKey, TValue | null>>,

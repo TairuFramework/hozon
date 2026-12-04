@@ -1,13 +1,10 @@
 use crate::{AdmissionID, QueryResult, TxID, Value, completion::Completion};
 use std::time::{Duration, Instant};
 
-/// Suspend-excluding elapsed time, injectable without replacing SQLite or threads.
 pub trait Clock: Send + Sync {
     fn now(&self) -> Duration;
 }
 
-/// Rust's Unix Instant uses CLOCK_UPTIME_RAW on Apple and CLOCK_MONOTONIC on
-/// Linux/Android. Neither includes system suspend time.
 pub struct MonotonicClock(Instant);
 impl Default for MonotonicClock {
     fn default() -> Self {
@@ -31,7 +28,6 @@ pub struct Stats {
     pub admission_warnings: u64,
 }
 
-/// High priority leads, with one queued low grant after eight consecutive high grants.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WritePriority {
     #[default]

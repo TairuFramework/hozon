@@ -1,5 +1,3 @@
-// Adapted from https://github.com/mphill/kysely-expo/blob/main/src/driver.ts
-// Copyright (c) 2023 mphill, MIT License. See ../THIRD_PARTY_NOTICES.md for the full notice.
 import type { WritePriority } from '@hozon/adapter'
 import type { SQLiteDatabase } from 'expo-sqlite'
 import {
@@ -20,22 +18,18 @@ import {
 import { serialize } from './serialize.js'
 
 export type ExpoDialectParams = {
-  /** Open expo-sqlite database handle, owned by the caller. */
   database: SQLiteDatabase
-  /** Called when Kysely destroys the driver; closes the handle. */
   destroy: () => Promise<void>
   priority?: WritePriority
   mutex?: ConnectionMutex
 }
 
 class ExpoDialectAdapter extends SqliteAdapter {
-  // The mutex owns admission. Kysely must not hide waiting requests in another queue.
   override get supportsMultipleConnections(): boolean {
     return true
   }
 }
 
-/** Kysely dialect over an expo-sqlite database handle. */
 export class ExpoDialect implements Dialect {
   #params: ExpoDialectParams
 
@@ -60,7 +54,6 @@ export class ExpoDialect implements Dialect {
   }
 }
 
-/** Kysely driver serialising every query through the single expo-sqlite connection. */
 export class ExpoDriver implements Driver {
   #connectionMutex: ConnectionMutex
   #priority: WritePriority
@@ -98,7 +91,6 @@ export class ExpoDriver implements Driver {
   }
 
   async destroy(): Promise<void> {
-    // Wait for the holder: closing mid-transaction would leave it to fail on a closed handle.
     await this.#connectionMutex.lock()
     try {
       await this.#destroy()
@@ -145,7 +137,6 @@ class ExpoConnection implements DatabaseConnection {
   }
 }
 
-/** FIFO per priority. After eight high grants, a waiting low gets one turn. */
 export class ConnectionMutex {
   #held = false
   #highGrants = 0

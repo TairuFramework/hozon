@@ -10,7 +10,6 @@ import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 const DATABASE = 'hozon-e2e.db'
 const ENCRYPTED_DATABASE = 'hozon-e2e-encrypted.db'
-// Fixed test keys: the verify phase reopens the file written by a previous launch.
 const ENCRYPTION_KEY = Uint8Array.from({ length: 32 }, (_, i) => i)
 const WRONG_KEY = Uint8Array.from({ length: 32 }, (_, i) => 255 - i)
 
@@ -29,12 +28,10 @@ async function runConformancePhase(encryptionKey?: Uint8Array): Promise<Array<Co
     capabilities: { singleWriter: true },
     async createAdapter() {
       current = `${prefix}case-${count++}.db`
-      // A previous run may have been interrupted before cleanup.
       await deleteDatabaseAsync(current).catch(() => {})
       return new ExpoAdapter({ database: current, encryptionKey })
     },
     async cleanup() {
-      // The case already closed its adapter, so the file can be deleted.
       if (current === undefined) return
       const database = current
       current = undefined
@@ -84,7 +81,6 @@ function expectThrows(fn: () => void, pattern: RegExp): void {
   throw new Error('Expected an error')
 }
 
-// Runs after the encrypted store scenario, so the file exists in both phases.
 async function runEncryptionChecks(): Promise<Array<ConformanceResult>> {
   return [
     await check('encryption-rejects-wrong-key', () => {

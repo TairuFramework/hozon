@@ -8,7 +8,6 @@ import type { LogTables } from './tables.js'
 import type { LogStore, StoredLog, TracedLog } from './types.js'
 
 function decodeLog(data: StoredLog | string): StoredLog {
-  // Decode only the JSON column; nested JSON-looking strings are payload values.
   return typeof data === 'string' ? (JSON.parse(data) as StoredLog) : data
 }
 
@@ -36,7 +35,6 @@ export function createLogStoreAPI(db: Kysely<LogTables>, adapter: Adapter): LogS
   return {
     async addLogs(logs) {
       if (logs.length === 0) return
-      // Validate and encode the whole input before writing any batch.
       const rows = logs.map((log, index) => {
         if ((log.traceID === undefined) !== (log.spanID === undefined)) {
           throw new TypeError(`Unpaired trace/span IDs at index ${index}`)
@@ -108,7 +106,6 @@ export function createLogStoreAPI(db: Kysely<LogTables>, adapter: Adapter): LogS
         .orderBy('timestamp')
         .orderBy('seq')
         .execute()
-      // addLogs enforces paired IDs for every traced row.
       return rows.map((row) => decodeLog(row.data) as TracedLog)
     },
     async deleteByTrace(traceIDs) {

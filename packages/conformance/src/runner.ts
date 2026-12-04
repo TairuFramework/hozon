@@ -21,13 +21,9 @@ export type ConformanceContext = {
   cleanup?: () => Promise<void>
   capabilities?: ConformanceCapabilities
   nativeSQLite?: NativeSQLite
-  /** Test-only access to this case's native handle; adapter close owns cleanup.
-   * Use a short positive timeout (for example 10 ms), below the 1000 ms liveness bound.
-   */
   admissionControl?: (adapter: Adapter) => Promise<AdmissionControlTestContext>
 }
 export type AdmissionControlTestContext = {
-  /** beginWrite returns a synchronous pending ID; await its granted promise for the txID. */
   sqlite: NativeSQLite
   db: NativeDBHandle
   timeoutMs: number
@@ -92,7 +88,6 @@ export async function runConformance(
       })
     })
     for (const db of databases) await attempt(() => db.close())
-    // HozonDB owns its adapter; close directly only when no database was created.
     if (databases.length === 0 && adapter?.close) {
       const close = adapter.close.bind(adapter)
       await attempt(close)

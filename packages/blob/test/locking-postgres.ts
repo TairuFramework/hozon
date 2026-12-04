@@ -11,7 +11,6 @@ type PostgresServer = { url: string; stop(): Promise<void> }
 export async function startBlobPostgres(): Promise<PostgresServer> {
   if (process.env.HOZON_BLOB_POSTGRES !== '1')
     throw new Error('Postgres tests require explicit opt-in')
-  // Resolve the existing integration harness without extending this package's TypeScript root.
   const harnessURL = new URL('../../../tests/integration/src/backends.ts', import.meta.url).href
   const harness = (await import(harnessURL)) as {
     startPostgres(): Promise<PostgresServer | null>

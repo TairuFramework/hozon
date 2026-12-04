@@ -87,7 +87,6 @@ test('unrelated callers queue when the injected context reports them outside the
       order.push('released')
     })
     await started.promise
-    // Model a separate async task without requiring an async-context runtime in this fake.
     context.active.mockReturnValueOnce(false)
     const second = db.withTransaction(async () => order.push('second'))
     release.resolve()

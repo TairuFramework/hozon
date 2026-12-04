@@ -309,7 +309,6 @@ const cases: Array<ConformanceCase> = [
   },
 ]
 
-// Drivers without full-text search still conform to the optional adapter contract.
 export const searchCases: Array<ConformanceCase> = cases.map((entry) => ({
   name: entry.name,
   async run(ctx) {

@@ -34,7 +34,6 @@ describe.each(backends())('$name', (backend) => {
         ]),
       )
     }
-    // Integration-tier coverage the spec lists, provided by the conformance cases.
     expect(results.map((result) => result.name)).toEqual(
       expect.arrayContaining([
         'stores: cross-store writes roll back atomically',

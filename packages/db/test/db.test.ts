@@ -35,9 +35,9 @@ describe('HozonDB', () => {
       }),
     })
 
-    expect(migrationRan).toBe(false) // not yet — lazy
+    expect(migrationRan).toBe(false)
     const store = await db.getStore<{ getItem: (id: string) => Promise<unknown> }>('test')
-    expect(migrationRan).toBe(true) // now — triggered by getStore
+    expect(migrationRan).toBe(true)
     expect(store.getItem).toBeDefined()
     await db.close()
   })
@@ -52,7 +52,7 @@ describe('HozonDB', () => {
 
     const store1 = await db.getStore<{ value: number }>('test')
     const store2 = await db.getStore<{ value: number }>('test')
-    expect(store1).toBe(store2) // same reference
+    expect(store1).toBe(store2)
     await db.close()
   })
 
@@ -129,7 +129,7 @@ describe('HozonDB', () => {
       createAPI: () => ({ value: 1 }),
     }
     db.register(def)
-    db.register(def) // should not throw
+    db.register(def)
     const store = await db.getStore<{ value: number }>('test')
     expect(store.value).toBe(1)
     await db.close()

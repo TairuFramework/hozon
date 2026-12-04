@@ -165,7 +165,6 @@ fn close_fails_every_pending_callback_once_and_callbacks_can_reenter() {
             None,
             Box::new(move |value| {
                 let first = value;
-                // This takes the engine state lock and would deadlock under shutdown's lock.
                 r.execute_async(
                     db,
                     None,
@@ -442,7 +441,6 @@ fn close_settles_all_writer_command_kinds_once_while_begin_is_busy() {
     let count = Arc::new(AtomicUsize::new(0));
     let (send, receive) = mpsc::channel();
     registry.begin_write_async(db, None, closed_counter(&count, &send));
-    // Allow the engine's BEGIN to enter SQLite's busy wait, outside its state lock.
     std::thread::sleep(Duration::from_millis(30));
     registry.commit_async(db, u64::MAX, closed_counter(&count, &send));
     registry.rollback_async(db, u64::MAX, closed_counter(&count, &send));

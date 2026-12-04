@@ -42,7 +42,6 @@ function split(bytes: Uint8Array, chunkSize: number): Array<Uint8Array> {
   return chunks
 }
 
-// Writes `bytes` with a source service to obtain a real ID and manifest.
 async function sourceBlob(
   bytes: Uint8Array,
   params: { chunkSize?: number; codec?: BlobIDCodec; contentType?: string } = {},
@@ -255,7 +254,6 @@ describe.each(backendFactories)('transfer ($name)', (factory) => {
         ).rejects.toThrow(InvalidManifestError)
         expect(await dest.store.getEntry(mime.id)).toBeNull()
 
-        // An omitted contentType takes the one embedded in the ID.
         const { contentType: _, ...withoutType } = mime.manifest
         await dest.service.beginFetch({ id: mime.id, owner: 'owner-a', manifest: withoutType })
         for (const [index, chunk] of mime.chunks.entries()) {
@@ -464,7 +462,6 @@ describe.each(backendFactories)('transfer ($name)', (factory) => {
     expect((await resumed.get(src.id))?.state).toBe('remote-only')
     expect(await ctx.store.getSession(src.id, 'owner-a')).toBeNull()
 
-    // The caller begins again and completes.
     await resumed.beginFetch({ id: src.id, owner: 'owner-a', manifest: src.manifest })
     for (const [index, chunk] of src.chunks.entries())
       await resumed.stageChunk({ owner: 'owner-a', id: src.id, index, bytes: chunk })

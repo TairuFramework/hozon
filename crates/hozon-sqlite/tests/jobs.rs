@@ -295,7 +295,6 @@ fn close_fails_queued_job_exactly_once() {
     );
     let (closed, close) = mpsc::channel();
     registry.close_async(db, Box::new(move |result| closed.send(result).unwrap()));
-    // shutdown drains the queue before waiting for the currently running job.
     assert!(matches!(
         receive.recv_timeout(WAIT).unwrap(),
         Err(Error::Closed)

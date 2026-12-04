@@ -68,7 +68,6 @@ test('driver returns safe integer cells as numbers and unsafe i64 cells as bigin
 })
 
 test('a rejected JS wait abandons a late native grant', async () => {
-  // Delay delivery after the engine grants, simulating a cancelled JS continuation.
   const original = sqlite.beginWrite
   const delayed: NativeSQLite = {
     ...sqlite,
@@ -136,7 +135,6 @@ test('JS expiry abandons the pending admission before the holder releases', asyn
   let pendingOutcome: Promise<unknown> | undefined
   const cancellable = {
     ...sqlite,
-    // Keep engine expiry longer than JS expiry, and preserve the pending ID.
     beginWrite: (db: string) => {
       const pending = sqlite.beginWrite(db, { timeoutMs: 1000 })
       pendingOutcome = pending.granted.then(

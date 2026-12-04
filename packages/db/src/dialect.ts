@@ -8,14 +8,6 @@ import type {
   QueryCompiler,
 } from 'kysely'
 
-/**
- * Delegates to a SQLite dialect adapter but reports transactional DDL support.
- *
- * Kysely's SQLite adapters report `supportsTransactionalDdl = false`, so its Migrator runs
- * SQLite migrations outside a transaction and a failed migration leaves partial schema
- * behind. SQLite does support transactional DDL, so HozonDB opts in for every SQLite
- * driver regardless of which dialect it supplies.
- */
 class TransactionalDDLAdapter implements DialectAdapter {
   #adapter: DialectAdapter
 
@@ -79,7 +71,6 @@ class TransactionalDDLDialect implements Dialect {
   }
 }
 
-/** Wraps a SQLite dialect so Kysely's Migrator runs each migration run in a transaction. */
 export function withTransactionalDDL(dialect: Dialect): Dialect {
   return new TransactionalDDLDialect(dialect)
 }

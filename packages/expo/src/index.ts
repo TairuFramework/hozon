@@ -6,12 +6,7 @@ import { ConnectionMutex, ExpoDialect } from './driver.js'
 import { applyEncryptionKey } from './encryption.js'
 
 export type ExpoAdapterParams = {
-  /** expo-sqlite database name, for example `hozon.db`. */
   database: string
-  /**
-   * Raw 32-byte SQLCipher key. Requires `useSQLCipher: true` in the expo-sqlite config
-   * plugin. Store it outside the database, for example in `expo-secure-store`.
-   */
   encryptionKey?: Uint8Array
 }
 
@@ -41,8 +36,6 @@ export class ExpoAdapter extends AbstractSQLiteAdapter<{
       this.#database.closeSync()
       throw error
     }
-    // The adapter owns the handle: Kysely destroying its driver and HozonDB closing the
-    // adapter both route through the single idempotent close().
     this.#dialect = new ExpoDialect({
       database: this.#database,
       destroy: () => this.close(),

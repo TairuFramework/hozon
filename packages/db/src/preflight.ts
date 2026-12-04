@@ -3,7 +3,6 @@ import { sql } from 'kysely'
 
 import { SchemaVersionError } from './errors.js'
 
-/** Names of the migrations recorded for a store, or `null` when its migration table is absent. */
 export async function readAppliedMigrations<DB>(
   db: Kysely<DB>,
   prefix: string,
@@ -15,7 +14,6 @@ export async function readAppliedMigrations<DB>(
     }>`SELECT name FROM ${sql.table(`${prefix}_${name}_migration`)}`.execute(db)
     return new Set(result.rows.map((row) => row.name))
   } catch (error) {
-    // Only a missing table is a fresh schema. Connection and permission errors must surface.
     if (
       error instanceof Error &&
       (('code' in error && error.code === '42P01') || /no such table:/i.test(error.message))

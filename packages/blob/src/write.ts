@@ -42,7 +42,6 @@ export type WriteContext = {
   logError(error: unknown): void
   limits: BlobLimits
   runtime: Runtime
-  // Staging IDs of writes in progress, which staging pruning must skip.
   activeWrites: Map<string, number>
 }
 
@@ -57,7 +56,6 @@ export type WriteReplay = {
   cleanup?: () => Promise<void>
 }
 
-// Random staging ID: `prefix` (`w` for writes, `t` for transfers), a dash, 32 hex chars.
 export function createStagingID(runtime: Runtime, prefix: 'w' | 't'): string {
   const bytes = runtime.getRandomValues(new Uint8Array(16))
   return `${prefix}-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
@@ -81,13 +79,10 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 async function cancelQuietly(stream: ReadableStream<Uint8Array>, reason: unknown): Promise<void> {
   try {
     await stream.cancel(reason)
-  } catch {
-    // The caller's error matters more than a failed cancel.
-  }
+  } catch {}
 }
 
 async function sessionContentLength(ctx: WriteContext): Promise<number> {
-  // Enter through the provider so root calls retain caller-transaction scope detection.
   return await ctx.db.withTransaction(async (tx) => {
     return await (await getBlobStore(tx)).sumSessionContentLength()
   })
@@ -160,9 +155,7 @@ export async function writeBlob(
     staged = false
     try {
       await ctx.backend.abortStaging(stagingID)
-    } catch {
-      // An orphaned staging area is reclaimed by staging pruning.
-    }
+    } catch {}
   }
 
   try {
@@ -198,7 +191,6 @@ export async function writeBlob(
         hashed = await hasher.result
       }
     } catch (error) {
-      // Releases the source when staging failed before the pipe started.
       if (!stream.locked) await cancelQuietly(stream, error)
       if (signal?.aborted) throw new BlobWriteAbortedError(undefined, { cause: error })
       throw error
@@ -223,7 +215,6 @@ export async function writeBlob(
       if (existing?.state === 'local') {
         await discardStaging()
         await store.upsertReleases([blobID])
-        // Existing metadata wins; only a null content type is filled in.
         const fill = async (target: BlobStoreAPI): Promise<BlobEntry> => {
           if (existing.contentType !== null || contentType === undefined) return existing
           await target.fillContentType(blobID, contentType)
@@ -261,7 +252,6 @@ export async function writeBlob(
         staged = false
         return { entry, created: true }
       }
-      // A caller can catch publication failure and still commit its transaction.
       if (ctx.db.isTransactionBound) {
         if (tx.withSavepoint === undefined)
           throw new Error('Blob publication requires savepoint support')

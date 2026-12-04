@@ -33,13 +33,9 @@ function store(
 
 type Scenario = {
   name: string
-  /** Stores migrated by the newer version. */
   newer: Array<StoreDefinition<unknown, unknown>>
-  /** Registers the older version's stores. */
   register(db: HozonDB): void
-  /** A successful access that legitimately opens and prepares the database first. */
   prepare?(db: HozonDB): Promise<unknown>
-  /** The access the older version must refuse. */
   refuse(db: HozonDB): Promise<unknown>
 }
 
@@ -71,9 +67,7 @@ const scenarios: Array<Scenario> = [
   },
 ]
 
-/** Migration table rows of every store in `scenario`, read with a fresh adapter. */
 async function migrationRows(backend: Backend, scenario: Scenario) {
-  // `delete` journal mode keeps the inspection itself from switching the file to WAL.
   const adapter = await backend.reopen({ pragmas: { journalMode: 'delete' } })
   const raw: RawDB = new Kysely({ dialect: adapter.dialect })
   try {
@@ -108,9 +102,6 @@ describe.each(backends())('$name', (backend) => {
       await newer.migrate()
       await newer.close()
 
-      // Default pragmas when nothing opens successfully: preparing would switch the file to
-      // WAL, so the refusal must happen before it. A scenario with a successful first access
-      // keeps `delete` explicitly, so its own preparation leaves the journal mode as it was.
       const older = new HozonDB({
         adapter: await backend.reopen(
           scenario.prepare ? { pragmas: { journalMode: 'delete' } } : undefined,
@@ -119,7 +110,6 @@ describe.each(backends())('$name', (backend) => {
       scenario.register(older)
       await scenario.prepare?.(older)
 
-      // Snapshot after any successful preparation, immediately before the refused access.
       const rowsBefore = await migrationRows(backend, scenario)
       const bytesBefore =
         backend.name === 'node-sqlite' ? await readFile(backend.location()) : undefined

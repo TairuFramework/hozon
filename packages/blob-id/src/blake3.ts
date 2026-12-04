@@ -5,7 +5,6 @@ import { fromB32, toB32 } from '@sozai/codec'
 import { InvalidBlobIDError } from './errors.js'
 import type { BlobHasher, BlobIDCodec, BlobIDInfo } from './types.js'
 
-// Multicodec `blake3`. Leading the ID so another hash can coexist under a new code.
 const CODE = 0x1e
 const CODE_PREFIX = encodeVarint(CODE)
 const DIGEST_LENGTH = 32
@@ -44,7 +43,6 @@ function canonicalize(id: string): string {
   return lower
 }
 
-/** Default codec: `varint(0x1e) || varint(contentLength) || BLAKE3-256 digest`, lowercase base32. */
 export const blake3Codec: BlobIDCodec = {
   code: CODE,
   digestLength: DIGEST_LENGTH,

@@ -54,7 +54,6 @@ import {
 } from './write.js'
 
 export type BlobServiceParams = {
-  // Must have `blobStoreDefinition` registered.
   db: StoreProvider
   backend: BlobBackend
   codec?: BlobIDCodec
@@ -106,7 +105,6 @@ export type BlobService = BlobOperations & {
     params: WriteParams & { fn: (tx: StoreProvider, entry: BlobEntry) => Promise<T> },
   ): Promise<WriteResult & { result: T }>
   drainByteDeletions(params?: { limit?: number }): Promise<{ deleted: number; failed: number }>
-  // Aborts staging areas not modified since `olderThan`: abandoned writes and stale transfers.
   pruneStaging(olderThan: Date): Promise<{ removed: number; failed: number }>
   readonly codec: BlobIDCodec
   readonly limits: BlobLimits
@@ -127,9 +125,7 @@ export function createBlobService(params: BlobServiceParams): BlobService {
         if (params.logger !== undefined)
           params.logger.error('Blob cleanup failed: {error}', { error })
         else console.error('Blob cleanup failed', error)
-      } catch {
-        /* Logging must not reject a cleanup hook. */
-      }
+      } catch {}
     },
     limits: Object.freeze(limits),
     runtime: params.runtime ?? createRuntime(),

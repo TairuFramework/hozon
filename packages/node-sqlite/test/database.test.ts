@@ -20,7 +20,6 @@ describe('wrapDatabase run metadata', () => {
     const inserted = database.prepare('INSERT INTO changes (seq) VALUES (?)').run([LARGE_ROW_ID])
     expect(inserted).toEqual({ changes: 1, lastInsertRowid: LARGE_ROW_ID })
 
-    // The connection's last-insert row ID stays large for every later statement.
     expect(database.prepare('BEGIN').run([]).lastInsertRowid).toBe(LARGE_ROW_ID)
     const next = database.prepare('INSERT INTO changes DEFAULT VALUES').run([])
     expect(next).toEqual({ changes: 1, lastInsertRowid: LARGE_ROW_ID + 1n })
