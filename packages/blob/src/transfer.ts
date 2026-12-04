@@ -20,8 +20,6 @@ import { commitStaging } from './publish.js'
 import type { WriteContext } from './write.js'
 import { createStagingID } from './write.js'
 
-// Untrusted manifest received from a peer. Every field is validated against
-// the ID and the service limits before anything is recorded.
 export type TransferManifest = {
   contentLength: number
   chunkSize: number
@@ -77,7 +75,6 @@ function chunkCount(contentLength: number, chunkSize: number): number {
   return contentLength === 0 ? 0 : Math.ceil(contentLength / chunkSize)
 }
 
-// Expected length of chunk `index`: `chunkSize`, or the remainder for the last chunk.
 function chunkLength(
   entry: { chunkSize: number; contentLength: number },
   count: number,
@@ -86,7 +83,6 @@ function chunkLength(
   return index < count - 1 ? entry.chunkSize : entry.contentLength - (count - 1) * entry.chunkSize
 }
 
-// Returns the content type to record: the manifest's, or the one embedded in the ID.
 function validateManifest(
   ctx: TransferContext,
   blobID: string,
@@ -99,7 +95,6 @@ function validateManifest(
   if (!isSafeNonNegativeInteger(chunkSize)) {
     throw new InvalidManifestError(`chunkSize ${chunkSize} is not a non-negative integer`)
   }
-  // A zero-length blob has no chunks, so its chunk size is not constrained.
   if (
     contentLength > 0 &&
     (chunkSize < ctx.limits.minChunkSize || chunkSize > ctx.limits.maxChunkSize)
@@ -152,13 +147,9 @@ function validateManifest(
 async function abortQuietly(backend: BlobBackend, stagingID: string): Promise<void> {
   try {
     await backend.abortStaging(stagingID)
-  } catch {
-    // Reclaimed by staging pruning.
-  }
+  } catch {}
 }
 
-// Whether the staging area of a session with staged chunks still exists.
-// Backends create staging lazily, so a session without chunks has no area yet.
 async function stagingExists(
   backend: BlobBackend,
   transfer: BlobSession,
@@ -175,9 +166,7 @@ async function stagingExists(
   }
   try {
     await probe.cancel()
-  } catch {
-    // The probe only needed to open.
-  }
+  } catch {}
   return true
 }
 
@@ -281,7 +270,6 @@ export async function beginFetch(
     })
     return { status: session === null ? 'started' : 'restarted', presentChunks: [] }
     function awaitEnd(old: BlobSession): Promise<boolean> {
-      // Register cleanup synchronously; do not await a commit hook inside its transaction.
       return afterCommit(ctx, tx, () => abortQuietly(ctx.backend, old.stagingID))
     }
   })
@@ -346,7 +334,6 @@ export async function stageChunk(ctx: TransferContext, params: StageChunkParams)
   if (error !== null) throw error
 }
 
-// Streams staged bytes through the hasher; never buffers the whole blob.
 async function hashStaging(
   ctx: TransferContext,
   stream: ReadableStream<Uint8Array>,
@@ -360,7 +347,6 @@ async function hashStaging(
       const { done, value } = await reader.read()
       if (done) break
       length += value.length
-      // Already a mismatch; stop reading.
       if (length > limit) {
         await reader.cancel()
         break

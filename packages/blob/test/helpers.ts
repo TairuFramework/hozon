@@ -20,7 +20,6 @@ export type BackendFactory = {
   create(): Promise<{
     backend: BlobBackend
     cleanup(): Promise<void>
-    // Sets the modification time of a staging area, for backends that use file times.
     touchStaging(stagingID: string, time: Date): Promise<void>
   }>
 }
@@ -83,7 +82,6 @@ export function bytesOf(length: number, seed = 0): Uint8Array {
   return Uint8Array.from({ length }, (_, i) => (i * 7 + seed) % 256)
 }
 
-// Emits `bytes` in pieces of `pieceSize`, recording each pull.
 export function sourceOf(
   bytes: Uint8Array,
   pieceSize = 3,
@@ -116,7 +114,6 @@ export async function listStaging(backend: BlobBackend): Promise<Array<string>> 
   return ids
 }
 
-// Test codec embedding the content type: `<blake3 ID>-<base32(type)>`.
 export const mimeCodec: BlobIDCodec = {
   code: blake3Codec.code,
   digestLength: blake3Codec.digestLength,

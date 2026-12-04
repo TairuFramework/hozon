@@ -1,4 +1,3 @@
-//! Submit without blocking. Engine callbacks settle thread-safe JS deferred promises.
 use hozon_sqlite::{Mode, OpenOptions, Registry, Value};
 use napi::bindgen_prelude::{Function, JsObjectValue, Object, ToNapiValue, TypeName, Uint8Array};
 use napi::{Env, Error, JsDeferred, JsValue, Result, Unknown, ValueType};
@@ -78,8 +77,6 @@ pub(crate) enum Output {
     Unit,
 }
 
-// N-API 4 has no bigint C API. Use the JS BigInt constructor on decimal strings,
-// preserving every i64 bit without adding a feature or converting through f64.
 struct Cell(Value);
 impl TypeName for Cell {
     fn type_name() -> &'static str {
@@ -108,7 +105,6 @@ impl ToNapiValue for Cell {
         unsafe {
             match value.0 {
                 Value::Null => Option::<String>::to_napi_value(env, None),
-                // Every integer in this range is represented exactly by a JS number.
                 Value::Integer(v)
                     if (-9_007_199_254_740_991..=9_007_199_254_740_991).contains(&v) =>
                 {
@@ -161,8 +157,6 @@ fn submission<T>(
     }
     if is_begin {
         Submission::Pending {
-            // Submission can panic before assigning an ID. Zero is never allocated;
-            // abandoning it is a no-op, while granted carries the panic rejection.
             admission_id: admission_id.unwrap_or(0),
             granted: promise,
         }
@@ -173,7 +167,6 @@ fn submission<T>(
 
 fn submit(env: Env, command: Command) -> Result<Object<'static>> {
     let (deferred, promise) = env.create_deferred::<Resolved, Resolver>()?;
-    // The JS handle is returned immediately in this callback's handle scope.
     // SAFETY: this aliases the live promise in the current JS handle scope;
     // it is returned immediately, never retained or used on an engine thread.
     let promise = Object::from_raw(env.raw(), promise.raw());
@@ -318,7 +311,6 @@ pub fn open(env: Env, path: String, options: NativeOpenOptions) -> Result<Object
         ),
     )
 }
-/// Reports the actual expiry policy of an open database, including explicit overrides.
 pub fn admission_expiry(db: String) -> Result<bool> {
     registry().admission_expiry(id(&db)?).map_err(engine_error)
 }
@@ -332,7 +324,6 @@ pub fn begin_write(env: Env, db: String, options: Option<BeginOptions>) -> Resul
         _ => return Err(invalid("priority must be high or low")),
     };
     let timeout = options.and_then(|o| o.timeout_ms);
-    // Capture at the JS boundary, before the worker starts waiting.
     let error: Function<(), Object> = env.get_global()?.get_named_property("Error")?;
     let label = error
         .call(())?
@@ -374,7 +365,6 @@ pub fn execute(
     )
 }
 
-/// Blocking read for background callers only. A transaction must stay async.
 pub fn execute_read_sync(
     env: Env,
     db: String,
@@ -418,7 +408,6 @@ fn bind_values(env: Env, params: Vec<Unknown>) -> Result<Vec<Value>> {
                     }
                     ValueType::String => Value::Text(value.cast()?),
                     ValueType::Object => Value::Blob(value.cast::<Uint8Array>()?.to_vec()),
-                    // With napi4, bigint is the only JS type reported as Unknown.
                     ValueType::Unknown => {
                         let stringify: Function<Unknown, String> =
                             env.get_global()?.get_named_property("String")?;

@@ -104,9 +104,7 @@ export function createSessionMethods(db: Kysely<BlobTables>, adapter: Adapter): 
         let value: unknown
         try {
           value = JSON.parse(b64uToUTF(params.cursor))
-        } catch {
-          /* Rejected below. */
-        }
+        } catch {}
         if (
           !Array.isArray(value) ||
           value.length !== 2 ||

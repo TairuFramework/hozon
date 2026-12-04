@@ -315,7 +315,6 @@ test('released provider rejects the nested key-lock deadlock sequence at first u
   }
 })
 
-// Compiled by test:types, without constructing unclosed databases at runtime.
 function checkContextTypes(adapter: Adapter, provider: StoreProvider) {
   new HozonDB({ adapter })
   new HozonDB<Extension>({ adapter, context: () => ({ value: 'valid' }) })

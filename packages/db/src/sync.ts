@@ -119,15 +119,12 @@ export async function withKeyLocks<R>(
   if (context.kind === 'postgres') {
     const ids: Array<bigint> = []
     if (identities.length > 0) {
-      // One JSON parameter keeps admission independent of batch size and below
-      // the parameter budget, without changing PostgreSQL's hash derivation.
       const result = await sql<{ id: string }>`
         SELECT (('x' || substr(md5(identity), 1, 16))::bit(64)::bigint)::text AS id
         FROM jsonb_array_elements_text(${JSON.stringify(identities)}::text::jsonb) AS keys(identity)
       `.execute(context.db)
       for (const row of result.rows) ids.push(BigInt(row.id))
     }
-    // Order and deduplicate the actual IDs: collisions only add contention.
     lockIDs = [...new Set(ids)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map(String)
   } else {
     lockIDs = identities.sort()
@@ -151,10 +148,6 @@ export async function withKeyLocks<R>(
     const id = lockIDs[index]
     if (id === undefined) {
       if (context.kind === 'postgres' && pending.length > 0) {
-        // PostgreSQL >= 9.6 evaluates output expressions after ORDER BY when
-        // they are absent from DISTINCT/GROUP BY/ORDER BY. Sort the signed IDs,
-        // never the volatile lock expression, to acquire in deadlock-safe order.
-        // https://www.postgresql.org/docs/18/sql-select.html#SQL-SELECT-LIST
         await sql`
           SELECT pg_advisory_xact_lock(id::bigint)
           FROM jsonb_array_elements_text(${JSON.stringify(pending)}::text::jsonb) AS locks(id)
@@ -162,7 +155,6 @@ export async function withKeyLocks<R>(
         `.execute(context.db)
       }
       if (context.kind === 'sqlite' && lockIDs.length > 0) {
-        // Even a zero-row DELETE reserves SQLite's writer before the callback reads.
         await sql`DELETE FROM ${sql.table(context.tableName(table))} WHERE 1 = 0`.execute(
           context.db,
         )

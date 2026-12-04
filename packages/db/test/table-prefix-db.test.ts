@@ -158,7 +158,6 @@ test('keep-set temp table is prefixed and calls serialize', async () => {
   const { db, adapter, keepOrder } = setup({
     tablePrefix: 'kubun',
     onKeep: () => {
-      // The adapter owns the transaction's connection, including its temporary tables.
       const names = adapter.database.prepare('SELECT name FROM sqlite_temp_master').all()
       keepNames.push(...names.map((row) => String(row.name)))
     },
@@ -173,7 +172,6 @@ test('keep-set temp table is prefixed and calls serialize', async () => {
   expect(keepNames.filter((name) => name === 'kubun_keep_widgets')).toHaveLength(2)
   expect(keepNames).not.toContain('keep_widgets')
   expect(keepOrder).toEqual(['start-a', 'end-a', 'start-b,c', 'end-b,c'])
-  // Root store operations must also inherit the plugin through withStoreTransaction.
   expect(await (await db.getStore<WidgetsAPI>('widgets')).keep(['root'])).toEqual(['root'])
   expect(keepNames.filter((name) => name === 'kubun_keep_widgets')).toHaveLength(3)
 })
@@ -310,7 +308,6 @@ test('store unprefixedTables keeps matching tables outside the prefix', async ()
       'k_m2',
       'kubun_models',
       'kubun_docs_migration',
-      // Stores without the predicate still prefix every table.
       'kubun_k_other',
     ]),
   )

@@ -11,14 +11,11 @@ import {
 import { PreparedQueryError } from './errors.js'
 
 export type PreparedQuery<TDB, TRow> = {
-  /** Compiled SQL, with the store's table prefix applied. */
   sql: string
   execute(db: Kysely<TDB>, values: Record<string, unknown>): Promise<Array<TRow>>
-  /** Like `execute`, with the driver's full result, including `numAffectedRows` for writes. */
   executeQuery(db: Kysely<TDB>, values: Record<string, unknown>): Promise<QueryResult<TRow>>
 }
 
-// Registry symbol, so placeholders from another copy of this package are recognised.
 const PARAM_NAME = Symbol.for('@hozon/db/param')
 
 type Placeholder = { [PARAM_NAME]: string }
@@ -38,13 +35,11 @@ function isOperationNode(value: unknown): value is OperationNode {
   )
 }
 
-/** Named placeholder for a value bound when a prepared query executes. */
 export function param<T>(name: string): T {
   const placeholder: Placeholder = { [PARAM_NAME]: name }
   return Object.freeze(placeholder) as T
 }
 
-// Kysely writes `is null` and `is true` operands into the SQL text itself.
 function isStructuralValue(value: unknown): boolean {
   return value === null || typeof value === 'boolean'
 }
@@ -72,7 +67,6 @@ function assertNoInlineValues(node: OperationNode): void {
   }
 }
 
-/** Throws if the compiled query holds a value that is not a `param()` placeholder. */
 export function compilePrepared<TDB, TRow>(
   compiled: CompiledQuery<TRow>,
 ): PreparedQuery<TDB, TRow> {
@@ -96,7 +90,6 @@ export function compilePrepared<TDB, TRow>(
       }
       return values[name]
     })
-    // Keep the query node: drivers route reads and writes by its kind.
     return await db.executeQuery<TRow>({ query, queryId: createQueryId(), sql, parameters })
   }
   return {

@@ -14,16 +14,11 @@ export type BatchLoader<TKey, TValue> = {
   dispatch(): void
 }
 
-// Runs after the microtask queue drains, so loads chained behind a few awaits still coalesce.
 function scheduleAfterMicrotasks(fn: () => void): void {
   if (typeof setImmediate === 'function') setImmediate(fn)
   else setTimeout(fn, 0)
 }
 
-/**
- * Coalesces same-tick `load` calls into batched `params.load` calls of at most `maxBatchSize`
- * keys. `remember` is read at settle time so a scope can switch the loader to batch-only.
- */
 export function createBatchLoader<TKey, TValue>(
   params: BatchLoaderParams<TKey, TValue> & { remember: () => boolean },
 ): BatchLoader<TKey, TValue> {
@@ -31,10 +26,8 @@ export function createBatchLoader<TKey, TValue>(
   let pending = new Map<TKey, Deferred<TValue | null>>()
   let scheduled = false
   const remembered = new Map<TKey, TValue | null>()
-  // Both counters only grow, so their sum changes whenever either is bumped.
   const keyGenerations = new Map<TKey, number>()
   let globalGeneration = 0
-  // Per-key bumps only matter to in-flight chunks; dropping them when idle bounds the map.
   let inFlight = 0
 
   const generationOf = (key: TKey): number => globalGeneration + (keyGenerations.get(key) ?? 0)
@@ -101,7 +94,6 @@ export function createBatchLoader<TKey, TValue>(
 
 const generationProbes = new WeakMap<object, () => number>()
 
-/** Test probe: number of per-key generation entries a loader currently tracks. */
 export function trackedGenerationCount(loader: object): number {
   return generationProbes.get(loader)?.() ?? 0
 }

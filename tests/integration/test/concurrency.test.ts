@@ -41,7 +41,6 @@ describe.each(backendsNamed('node-sqlite'))('$name', (backend) => {
   afterEach(() => backend.cleanup())
 
   test('two processes write the same file without SQLITE_BUSY', async () => {
-    // Migrate up front, so the children contend on writes rather than on schema creation.
     const setup = new HozonDB({ adapter: await backend.createAdapter() })
     setup.register(logStoreDefinition)
     await setup.migrate()

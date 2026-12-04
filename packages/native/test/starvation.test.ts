@@ -6,7 +6,6 @@ import { expect, test } from 'vitest'
 const execute = promisify(execFile)
 
 test.each([1, 4])('queued admissions cannot exhaust libuv with %i worker(s)', async (poolSize) => {
-  // A child gives this regression a deterministic pool size, independent of Vitest.
   const binding = fileURLToPath(new URL('../native/hozon-sqlite-napi.node', import.meta.url))
   const { stdout } = await execute(
     process.execPath,

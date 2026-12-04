@@ -11,7 +11,6 @@ import { runStoreScenario, type ScenarioPhase, setupTelemetry } from 'hozon-test
 
 import type { RunReport, SQLiteCheck } from './global.js'
 
-// A fixed run ID lets the verify phase of a restarted app find the write phase's data.
 const RUN_ID = 'electron'
 
 async function checkSQLite(): Promise<SQLiteCheck> {

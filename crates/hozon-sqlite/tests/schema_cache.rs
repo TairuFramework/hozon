@@ -32,7 +32,6 @@ impl Fixture {
     }
 
     fn query(&self, sql: &str) -> QueryResult {
-        // Autocommit SELECTs must use the writer too, so cache reuse is deterministic.
         self.registry
             .execute(self.db, self.tx, sql, &[], Mode::Write)
             .unwrap()

@@ -41,7 +41,6 @@ export const seamCases: Array<ConformanceCase> = [
     name: 'seams: contains is ASCII case-insensitive',
     async run(ctx) {
       const query = await setup(ctx)
-      // The seam accepts a SQL pattern; wildcards request substring matching.
       const rows = await query
         .selectFrom('conformance_seams')
         .select('id')
@@ -155,8 +154,6 @@ export const seamCases: Array<ConformanceCase> = [
     name: 'seams: arrays include all of an empty list matches every row',
     async run(ctx) {
       const query = await setup(ctx)
-      // Vacuous truth, as in SQL/array containment: every array contains the empty set,
-      // including a NULL node (treated as an empty array).
       const rows = await query
         .selectFrom('conformance_seams')
         .select('id')

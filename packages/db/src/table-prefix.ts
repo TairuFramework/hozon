@@ -26,7 +26,6 @@ import {
   UsingNode,
 } from 'kysely'
 
-// Kysely's root-node guard is internal; keep this list checked against its public root union.
 const ROOT_NODE_KINDS = {
   AlterTableNode: true,
   AlterTypeNode: true,
@@ -54,7 +53,6 @@ function isRootOperationNode(node: OperationNode): node is RootOperationNode {
 }
 
 export type TablePrefixOptions = {
-  /** Logical table names to leave unprefixed, e.g. dynamic tables near identifier length limits. */
   unprefixed?: (name: string) => boolean
 }
 
@@ -105,7 +103,6 @@ class TablePrefixTransformer extends OperationNodeTransformer {
       )
       return withNode ? { ...transformed, with: withNode } : transformed
     } finally {
-      // Nested queries inherit visible names without leaking them back into the outer query.
       this.#tables = previousTables
       this.#ctes = previousCTEs
       this.#aliases = previousAliases
@@ -115,8 +112,6 @@ class TablePrefixTransformer extends OperationNodeTransformer {
   }
 
   override transformTable(node: TableNode, queryId?: QueryId): TableNode {
-    // Revisit plugged subqueries for correlated references, but keep their physical tables.
-    // Kysely transformers clone containers but retain immutable identifier leaves.
     if (this.#prefixedIdentifiers.has(node.table.identifier)) return node
     const name = node.table.identifier.name
     if (this.#ctes.has(name) && !this.#writeTargets.has(node.table.identifier)) {
@@ -188,7 +183,6 @@ class TablePrefixTransformer extends OperationNodeTransformer {
   }
 
   #transformTableReference(node: OperationNode, queryId?: QueryId): OperationNode {
-    // Only direct table references can be aliases; raw sql.table() nodes still name physical tables.
     return TableNode.is(node) &&
       node.table.schema === undefined &&
       this.#aliases.has(node.table.identifier.name)
@@ -215,7 +209,6 @@ class TablePrefixTransformer extends OperationNodeTransformer {
   }
 
   #transformWithScope(node: WithNode, queryId?: QueryId): WithNode {
-    // Nonrecursive definitions see preceding CTEs, not their own name or later names.
     if (node.recursive) {
       for (const expression of node.expressions) {
         this.#ctes.add(expression.name.table.table.identifier.name)
@@ -256,7 +249,6 @@ class TablePrefixTransformer extends OperationNodeTransformer {
   }
 
   #collectRawTables(node: OperationNode): void {
-    // Qualifiers are references, not declarations. Nested queries collect their own scope.
     if (node.kind === 'ReferenceNode' || node.kind === 'WithNode') return
     if (node.kind === 'RawNode') {
       for (const parameter of (node as RawNode).parameters) {
@@ -287,7 +279,6 @@ class TablePrefixTransformer extends OperationNodeTransformer {
     if (TableNode.is(node)) {
       this.#tables.add(node.table.identifier.name)
       this.#aliases.delete(node.table.identifier.name)
-      // Local read bindings shadow enclosing write qualifiers in correlated subqueries.
       this.#writeNames.delete(node.table.identifier.name)
     } else if (AliasNode.is(node)) {
       if (TableNode.is(node.node)) this.#tables.add(node.node.table.identifier.name)

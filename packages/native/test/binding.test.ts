@@ -119,7 +119,6 @@ test('integer cells use numbers exactly through both safe boundaries and bigint 
       ).toEqual([[expected]])
       await sqlite.execute(db, null, 'DELETE FROM integers', [], 'write')
     }
-    // Metadata stays bigint even when the insert ID is a safe integer above i32.
     await sqlite.execute(db, null, 'CREATE TABLE ids (id INTEGER PRIMARY KEY)', [], 'write')
     const result = await sqlite.execute(
       db,
@@ -187,7 +186,6 @@ test('clean close checkpoints committed WAL data', async () => {
     await sqlite.execute(db, null, 'CREATE TABLE rows (id INTEGER)', [], 'write')
     await sqlite.execute(db, null, 'INSERT INTO rows VALUES (1)', [], 'write')
     await sqlite.close(db)
-    // A checkpointed close either removes the WAL or leaves it truncated.
     const wal = await readFile(`${path}-wal`).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return new Uint8Array()
       throw error
@@ -212,7 +210,6 @@ test('beginWrite synchronously returns a cancellable pending admission object', 
   try {
     const holder = await sqlite.beginWrite(db).granted
     const pending = sqlite.beginWrite(db, { timeoutMs: 1000 })
-    // Observe rejection even while asserting the synchronous contract.
     const outcome = pending.granted.catch((error: unknown) => error)
     expect(pending).not.toBeInstanceOf(Promise)
     expect(pending.admissionID).toEqual(expect.any(String))

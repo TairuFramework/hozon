@@ -4,9 +4,6 @@ import { lockBlobs } from './locking.js'
 import { afterCommit } from './manage.js'
 import type { WriteContext } from './write.js'
 
-// Removes abandoned staging areas last modified before `olderThan`. Only areas
-// with this service's `w-` and `t-` ID prefixes are considered. A failure on one
-// area is counted in `failed` and does not stop the others.
 export async function pruneStaging(
   ctx: WriteContext,
   olderThan: Date,
@@ -16,7 +13,6 @@ export async function pruneStaging(
   let removed = 0
   let failed = 0
 
-  // Collect first: aborting while iterating could disturb the backend's listing.
   const old: Array<string> = []
   const existing = new Set<string>()
   for await (const area of ctx.backend.listStaging?.() ?? []) {
@@ -30,8 +26,6 @@ export async function pruneStaging(
       if (ctx.activeWrites.has(stagingID)) continue
       const session = await store.getSessionByStagingID(stagingID)
       if (session === null) {
-        // Write staging IDs are random and never reused, so a flag check is enough.
-        // Other processes' writes are protected by the age threshold.
         if (ctx.activeWrites.has(stagingID)) continue
         await ctx.backend.abortStaging(stagingID)
         removed++
@@ -39,8 +33,6 @@ export async function pruneStaging(
       }
       if (session.updatedAt >= cutoff) continue
 
-      // One lock acquisition per transfer area; the session is re-read under it
-      // because a chunk may have been staged since the listing.
       let cleanup: Promise<boolean> | undefined
       const pruned = await lockBlobs(ctx.db, [session.blobID], async (tx) => {
         const locked = await getBlobStore(tx)
@@ -61,7 +53,6 @@ export async function pruneStaging(
       failed++
     }
   }
-  // Lazy staging creation and vanished areas must not leave sessions holding blobs forever.
   let cursor: string | undefined
   do {
     const page = await store.listSessions({ limit: 500, cursor })

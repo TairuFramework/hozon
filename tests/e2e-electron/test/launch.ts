@@ -25,7 +25,6 @@ const launchArgs = [
   '--disable-dev-shm-usage',
 ]
 
-/** Creates an isolated userData directory so tests running in parallel never share a database. */
 export function createUserDataDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'hozon-e2e-electron-'))
 }

@@ -54,7 +54,6 @@ test('invalidation dispatches pending loads before clearing, so they cannot rest
       const pending = rows.loader.load('x')
       expect(queries()).toBe(0)
       db.invalidateTransactionLoaders(tx)
-      // Dispatch starts synchronously, before invalidation returns.
       expect(queries()).toBe(1)
       expect(await pending).toBe('before')
       await rows.write('after')

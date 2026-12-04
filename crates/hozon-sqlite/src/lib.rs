@@ -1,4 +1,3 @@
-//! Blocking SQLite engine. FFI hosts must call it on worker threads.
 #![forbid(unsafe_code)]
 
 mod admission;
@@ -23,12 +22,8 @@ pub type DBID = u64;
 pub type TxID = u64;
 pub type AdmissionID = u64;
 
-/// Admission expiry defaults to debug/test behaviour. Release never breaks ownership.
 #[derive(Clone)]
 pub struct OpenOptions {
-    /// Number of async WAL readers; one additional connection serves calling-thread reads.
-    /// All readers see committed snapshots, including for `:memory:`.
-    /// Each `:memory:` open uses an isolated temporary file deleted on close/drop.
     pub readers: usize,
     pub busy_timeout: Duration,
     pub expire_admissions: bool,

@@ -107,7 +107,6 @@ describe.each(backends())('$name', (backend) => {
       await store.markSessionChunk(input.blobID, 'owner-a', 1)
       await store.markSessionChunk(input.blobID, 'owner-a', 1)
       expect((await store.getSession(input.blobID, 'owner-a'))?.presentChunks).toEqual([1])
-      // Completion rejects missing chunks at the service layer; the store retains progress.
       expect(
         (await store.getSession(input.blobID, 'owner-a'))?.chunks
           .filter((chunk) => !chunk.present)

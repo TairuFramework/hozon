@@ -3,7 +3,6 @@ import { equalBytes } from '@sozai/bytes'
 import { InvalidBlobIDError } from './errors.js'
 import { BLOB_ID_ALPHABET, type BlobIDCodec, type BlobIDInfo } from './types.js'
 
-/** Throw an `Error` describing the first contract violation of `codec` over `samples`. */
 export function checkCodecConformance(codec: BlobIDCodec, samples: Array<BlobIDInfo>): void {
   for (const [index, sample] of samples.entries()) {
     const label = `sample ${index}`

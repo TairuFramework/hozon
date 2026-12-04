@@ -22,7 +22,6 @@ test('competing uploads publish atomically without replacing the first committed
   const second = new Promise<void>((resolve) => {
     releaseSecond = resolve
   })
-  // Hold both at publication so any earlier existence checks have already completed.
   const gate = async () => {
     const call = ++calls
     if (call === 2) bothReady()

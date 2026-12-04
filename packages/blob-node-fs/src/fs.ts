@@ -5,10 +5,6 @@ import { Readable, Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import type { BlobBackend, BlobRange } from '@hozon/blob-backend'
 
-// Filesystem BlobBackend. Staged uploads land under `<root>/staging`, committed
-// blobs under `<root>/content/<key>`. Commit publishes a hard link within the same
-// filesystem. Names must be nonempty, not `.`, and contain no `..`,
-// path separators, colons, or NUL bytes.
 export function assertSafeName(value: string): void {
   if (value === '' || value === '.' || value.includes('..') || /[/\\:\0]/.test(value)) {
     throw new Error(`Invalid blob key: ${JSON.stringify(value)}`)
@@ -52,15 +48,12 @@ export class FSBlobBackend implements BlobBackend {
         void writer.closed.catch((error) => controller.error(error))
       },
       write(chunk) {
-        // Node may retain the chunk after the Web write resolves.
         return writer.write(new Uint8Array(chunk))
       },
       close() {
         return writer.close()
       },
       async abort(reason) {
-        // The file opens lazily: wait for it to close so a following
-        // abortStaging cannot run before the file exists.
         const closed = nodeStream.closed
           ? Promise.resolve()
           : new Promise<void>((resolve) => nodeStream.once('close', () => resolve()))
@@ -72,8 +65,6 @@ export class FSBlobBackend implements BlobBackend {
 
   async writeChunk(stagingID: string, offset: number, bytes: Uint8Array): Promise<void> {
     await this.#ensureDirs()
-    // O_RDWR | O_CREAT: create-if-absent, no truncate — positioned writes into a
-    // possibly-sparse file as out-of-order ranges arrive.
     const handle = await open(this.#stagingPath(stagingID), constants.O_RDWR | constants.O_CREAT)
     try {
       let written = 0
@@ -97,11 +88,9 @@ export class FSBlobBackend implements BlobBackend {
     const stagingPath = this.#stagingPath(stagingID)
     const contentPath = this.#contentPath(key)
     try {
-      // link refuses to replace existing content on both POSIX and Windows.
       await link(stagingPath, contentPath)
     } catch (error) {
       if (!(error instanceof Error && 'code' in error)) throw error
-      // Another commit may have published and removed this staging file already.
       if (error.code !== 'EEXIST' && !(error.code === 'ENOENT' && (await this.has(key))))
         throw error
     }
@@ -117,7 +106,6 @@ export class FSBlobBackend implements BlobBackend {
     range?: BlobRange,
   ): Promise<ReadableStream<Uint8Array>> {
     const path = this.#stagingPath(stagingID)
-    // Reject up front for a missing staging file instead of erroring the stream later.
     await stat(path)
     const options = range == null ? undefined : { start: range.start, end: range.end }
     return Readable.toWeb(createReadStream(path, options)) as ReadableStream<Uint8Array>
@@ -136,7 +124,6 @@ export class FSBlobBackend implements BlobBackend {
         const { mtime } = await stat(join(this.#stagingDir, stagingID))
         yield { stagingID, modifiedAt: mtime }
       } catch (error) {
-        // Committed or aborted between readdir and stat.
         if (error instanceof Error && 'code' in error && error.code === 'ENOENT') continue
         throw error
       }
@@ -164,7 +151,6 @@ export class FSBlobBackend implements BlobBackend {
   }
 
   async createReadStream(key: string, range?: BlobRange): Promise<ReadableStream<Uint8Array>> {
-    // createReadStream's `end` is inclusive, matching BlobRange.
     const options = range == null ? undefined : { start: range.start, end: range.end }
     const nodeStream = createReadStream(this.#contentPath(key), options)
     return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>

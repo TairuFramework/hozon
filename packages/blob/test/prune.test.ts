@@ -21,7 +21,6 @@ function split(bytes: Uint8Array): Array<Uint8Array> {
   return chunks
 }
 
-// Real ID and manifest for `bytes`, produced by a throwaway service.
 async function sourceBlob(
   bytes: Uint8Array,
 ): Promise<{ id: string; manifest: TransferManifest; chunks: Array<Uint8Array> }> {
@@ -142,9 +141,8 @@ describe.each(backendFactories)('pruneStaging ($name)', (factory) => {
     })
 
     vi.setSystemTime(Date.now() + 2 * HOUR)
-    await ctx.service.beginFetch({ id: src.id, owner: 'owner-a', manifest: src.manifest }) // identical: touches the session
+    await ctx.service.beginFetch({ id: src.id, owner: 'owner-a', manifest: src.manifest })
     const olderThan = new Date(Date.now() - HOUR)
-    // The staging area is old for the FS backend; the session decides either way.
     expect(await ctx.service.pruneStaging(olderThan)).toEqual({ removed: 0, failed: 0 })
     expect(await listStaging(backend)).toHaveLength(1)
     expect((await ctx.service.get(src.id))?.state).toBe('remote-only')

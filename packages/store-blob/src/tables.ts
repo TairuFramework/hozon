@@ -3,7 +3,6 @@ import type { BlobState } from './types.js'
 export type BlobEntryTable = {
   blob_id: string
   content_length: number
-  // Integer flags keep the representation portable across adapters.
   encrypted: number
   key_id: string | null
   chunk_size: number
@@ -13,7 +12,6 @@ export type BlobEntryTable = {
   content_type: string | null
 }
 
-// The manifest survives finalisation for range verification.
 export type BlobChunkTable = {
   blob_id: string
   index: number

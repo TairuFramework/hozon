@@ -37,7 +37,6 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
   function getStatement(sql: string): StatementSync {
     let statement = statements.get(sql)
     if (statement) {
-      // Map re-insertion keeps least recently used order.
       statements.delete(sql)
     } else {
       statement = database.prepare(sql)
@@ -74,9 +73,6 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
           lastInsertRowid: number | bigint
         } {
           const statement = getStatement(sql)
-          // run() converts the connection's last-insert row ID even when this statement
-          // inserted nothing, so a row ID beyond the safe integer range would make every
-          // later statement throw. Read the metadata as bigint and narrow it when safe.
           statement.setReadBigInts(true)
           try {
             const result = statement.run(...(bindParameters(parameters) as Array<never>))
@@ -89,7 +85,6 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
           }
         },
         iterate(parameters: ReadonlyArray<unknown>): IterableIterator<unknown> {
-          // Iterators retain cursor state and must never share a cached statement.
           const statement = database.prepare(sql)
           return statement.iterate(
             ...(bindParameters(parameters) as Array<never>),

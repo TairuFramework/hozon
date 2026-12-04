@@ -31,7 +31,6 @@ import {
 import { TablePrefixPlugin } from './table-prefix.js'
 
 export type TransactionOptions = {
-  /** Defaults to high. Running transactions are never preempted. */
   priority?: WritePriority
 }
 
@@ -51,11 +50,6 @@ export type BaseStoreContext = {
   provider: StoreProvider
   root: StoreProvider
   onClose(fn: () => Promise<void> | void): void
-  /**
-   * Compiles `build` once per store table prefix and key; later calls reuse it without calling
-   * `build`. Values must be `param()` placeholders, bound by name on execute. The key owns the
-   * query structure: a later call with the same key and a different `build` gets the first query.
-   */
   preparedQuery<TDB, TRow>(
     key: string,
     build: (db: Kysely<TDB>) => Compilable<TRow>,
@@ -77,53 +71,19 @@ export type StoreDefinition<Tables, API, Ext extends ContextExtension = {}> = {
   name: string
   migrations: Record<string, Migration> | ((ctx: MigrationContext) => Record<string, Migration>)
   dependsOn?: Array<string>
-  /**
-   * Logical table names this store keeps outside the table prefix, for example
-   * dynamic tables whose names would exceed identifier length limits. Matching
-   * tables are not namespaced: the store must keep them collision-free.
-   */
   unprefixedTables?: (name: string) => boolean
   sync?: { [T in keyof Tables & string]?: CompareDefinition<Tables[T]> }
   createAPI: (db: Kysely<Tables>, adapter: Adapter, context: StoreContext<Ext>) => API
 }
 
 export type StoreProvider<Stores extends Record<string, unknown> = Record<string, unknown>> = {
-  /** Lifetime-independent root database provider, when supplied by the implementation. */
   readonly root?: StoreProvider
   readonly isTransactionBound: boolean
-  /** Identity of the outermost transaction provider, shared by savepoints. Absent outside transactions. */
   readonly transactionRoot?: StoreProvider
   getStore<S extends keyof Stores & string>(name: S): Promise<Stores[S]>
-  /**
-   * Returns whether a store definition is registered, synchronously and
-   * WITHOUT triggering migration. This distinguishes "plugin not installed"
-   * (registration absent) from "plugin installed but its store currently
-   * errors" — callers can fail closed on the latter instead of mistaking a
-   * transient store error for an uninstalled plugin.
-   */
   hasStore(name: string): boolean
   onCommit(fn: () => void): void
-  /**
-   * Register a hook to run after the transaction rolls back. By the time the
-   * hook fires the DB is already reverted, so it is the correct place to drop
-   * any in-memory state that was eagerly advanced in anticipation of a commit
-   * (e.g. cache invalidation). Like `onCommit`, hooks are isolated and their
-   * errors logged, never re-thrown. On the non-transactional provider it is a
-   * no-op (each standalone op auto-commits; nothing to roll back).
-   */
   onRollback(fn: () => void): void
-  /**
-   * Run `fn` against a `StoreProvider` that scopes its writes to a transaction.
-   *
-   * On `HozonDB`, opens a fresh DB transaction and provides a transactional
-   * `tx` provider; the outer provider's `onCommit` hooks fire after commit.
-   *
-   * On a transactional `tx` provider obtained from a parent
-   * `withTransaction` call, this method runs `fn` inline with `this` as the
-   * nested `tx`. The underlying driver does not nest transactions
-   * (no implicit savepoints), so atomicity is inherited from the enclosing
-   * transaction or explicit savepoint.
-   */
   withTransaction<NestedStores extends Record<string, unknown>, R>(
     fn: (tx: StoreProvider<NestedStores>) => Promise<R>,
     options?: TransactionOptions,
@@ -131,7 +91,6 @@ export type StoreProvider<Stores extends Record<string, unknown> = Record<string
   withScope?<NestedStores extends Record<string, unknown>, R>(
     fn: (scope: StoreProvider<NestedStores>) => Promise<R>,
   ): Promise<R>
-  /** Roll back only this unit of work when called inside a transaction. */
   withSavepoint?<NestedStores extends Record<string, unknown>, R>(
     fn: (tx: StoreProvider<NestedStores>) => Promise<R>,
   ): Promise<R>
@@ -173,7 +132,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
   #lowPriorityDB: Kysely<Record<string, unknown>>
   #storeDB: Kysely<Record<string, unknown>>
   #storePlugins = new Map<string, TablePrefixPlugin>()
-  // Plugin, then store name, then key: stores share the default plugin.
   #preparedQueries = new WeakMap<
     TablePrefixPlugin,
     Map<string, Map<string, PreparedQuery<unknown, unknown>>>
@@ -195,7 +153,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     this.#defaultPlugin = new TablePrefixPlugin(this.#tablePrefix)
     this.#adapter = params.adapter
     this.#db = new Kysely<Record<string, unknown>>({
-      // SQLite supports transactional DDL, but Kysely's SQLite adapters do not report it.
       dialect:
         this.#adapter.kind === 'sqlite'
           ? withTransactionalDDL(this.#adapter.dialect)
@@ -267,7 +224,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     fn()
   }
 
-  // Each standalone op auto-commits, so there is nothing to roll back — no-op.
   onRollback(_fn: () => void): void {}
 
   async withScope<Stores extends Record<string, unknown>, R>(
@@ -313,16 +269,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     }
   }
 
-  /**
-   * Runs `fn` inside a DB transaction and provides a scoped `StoreProvider`.
-   * Concurrent calls on the same `HozonDB` instance are supported — the
-   * underlying driver serializes them.
-   *
-   * Callers MUST use the provided `tx` inside the callback. Calling
-   * `db.withTransaction` on the same instance inside the callback is a bug.
-   * On SQLite with adapter-provided context, it throws TransactionScopeError. Without
-   * async context it can deadlock. Postgres opens an independent transaction.
-   */
   async withTransaction<Stores extends Record<string, unknown>, R>(
     fn: (tx: StoreProvider<Stores>) => Promise<R>,
     options?: TransactionOptions,
@@ -330,7 +276,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     return await this.#withTransaction(fn, undefined, options)
   }
 
-  /** Dispatch pending loads, then discard cached values after a native write. */
   invalidateTransactionLoaders(tx: StoreProvider): void {
     this.#assertOpen()
     const invalidate = this.#transactionInvalidators.get(tx)
@@ -351,10 +296,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     if (this.#adapter.kind === 'sqlite' && transactionContext?.active()) {
       throw new TransactionScopeError()
     }
-    // Migrate every registered store before opening the transaction. Stores
-    // are internal and known up front, so a broken migration should fail fast
-    // at startup rather than leave a runtime partition where one store's
-    // failure silently blocks transactions that never touch it.
     await this.migrate()
     this.#assertOpen()
 
@@ -366,7 +307,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     let result: R
     let savepointID = 0
     try {
-      // The transaction runs on the unprefixed base so each store applies its own plugin.
       const database = options?.priority === 'low' ? this.#lowPriorityDB : this.#db
       result = await database.transaction().execute(async (trx) => {
         const nativeTransaction = this.#adapter.nativeTransactionOf
@@ -385,9 +325,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
           syncSavepoint = false,
           scopeState = { savepointOpen: false, settled: false, savepointBound: syncSavepoint },
         ): StoreProvider<Stores> => {
-          // Savepoints on one connection form a stack: a scope holds at most
-          // one open savepoint, and nesting goes through that savepoint's
-          // own provider.
           const assertActive = () => {
             if (scopeState.settled) throw new SavepointReleasedError()
           }
@@ -441,9 +378,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
             withTransaction: async <NestedStores extends Record<string, unknown>, R>(
               nestedFn: (tx: StoreProvider<NestedStores>) => Promise<R>,
             ): Promise<R> => {
-              // Already inside a transaction — Kysely does not nest.
-              // Run `nestedFn` inline with the same provider so its hooks and
-              // writes remain within the enclosing transaction or savepoint.
               assertActive()
               return await nestedFn(provider as unknown as StoreProvider<NestedStores>)
             },
@@ -549,12 +483,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     } catch (err) {
       active = false
       registry.close()
-      // Kysely issues ROLLBACK and rejects `execute()` when the callback
-      // throws, so the DB is already reverted here. Run the rollback hooks to
-      // drop any in-memory state that was eagerly advanced expecting a commit
-      // (revert first, then drop the stale cache). Hooks are isolated/logged,
-      // never re-thrown; the original error is preserved so callers (e.g. the
-      // engine's `MutateGraphWriteRollback` sentinel) still observe it.
       this.#runHooks(rollbackHooks, 'rollback')
       throw err
     } finally {
@@ -563,10 +491,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
 
     registry.close()
     beforeHooks?.()
-    // The transaction has committed; post-commit hooks are best-effort side
-    // effects (event emission, cache invalidation). A throwing hook must not
-    // skip the remaining hooks or make the caller observe a durable write as a
-    // failure, so each hook is isolated and its error logged, never re-thrown.
     this.#runHooks(commitHooks, 'commit')
     return result
   }
@@ -598,7 +522,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
   }
 
   async #close(): Promise<void> {
-    // Publish #closing before a hook can re-enter close().
     await Promise.resolve()
     for (const hook of this.#closeHooks) {
       try {
@@ -650,7 +573,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     return migrations
   }
 
-  // Stores on the default plugin must share one Kysely instance: keep-set locks key on it.
   #createStoreAPI(
     store: StoredDefinition<Ext>,
     kysely: Kysely<Record<string, unknown>>,
@@ -717,9 +639,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
   }
 
   #ensurePreflight(): Promise<void> {
-    // Snapshot before awaiting so concurrent triggers share one read-only gate.
-    // A failed attempt clears the gate so the next caller reruns the read-only checks,
-    // then preparation; a successful attempt stays cached.
     if (this.#preflight == null) {
       const attempt: Promise<void> = this.#runPreflight(Array.from(this.#stores.values())).catch(
         (err) => {
@@ -778,8 +697,6 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
       return
     }
 
-    // Kysely's migrator opens a transaction even when nothing is pending, which fails while
-    // another database instance holds the same single SQLite connection in a transaction.
     const applied = await readAppliedMigrations(this.#db, this.#tablePrefix, name)
     if (applied != null && Object.keys(migrations).every((key) => applied.has(key))) {
       this.#logger.debug('store {name} migrations already applied', { name })

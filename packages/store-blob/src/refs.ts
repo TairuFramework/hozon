@@ -140,9 +140,7 @@ export function createRefMethods(db: Kysely<BlobTables>, adapter: Adapter): RefM
         let cursor: unknown
         try {
           cursor = JSON.parse(b64uToUTF(params.cursor))
-        } catch {
-          // Rejected below alongside malformed cursor shapes.
-        }
+        } catch {}
         if (
           !Array.isArray(cursor) ||
           cursor.length !== 3 ||

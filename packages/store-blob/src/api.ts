@@ -25,13 +25,10 @@ function decodeCursor(cursor: string): [number, string] {
     ) {
       return [value[0], value[1]]
     }
-  } catch {
-    // fall through
-  }
+  } catch {}
   throw new InvalidCursorError()
 }
 
-// The entry query binds only the IDs.
 const ENTRY_BATCH_MAX = 500
 
 type EntryRow = Selectable<BlobTables['blob_entries']>
@@ -78,7 +75,6 @@ export function createBlobStoreAPI(
     maxBatchSize: ENTRY_BATCH_MAX,
   })
 
-  // Flushes pending reads before the write and drops the remembered entry afterwards.
   async function mutate<T>(blobID: string, run: () => Promise<T>): Promise<T> {
     entries.dispatch()
     try {
@@ -98,7 +94,6 @@ export function createBlobStoreAPI(
       index: item.index,
       digest: adapter.encodeBinary(item.digest) as Uint8Array,
     }))
-    // Three bindings per row leave each statement below 500 parameters.
     for (const batch of chunk(rows, 166)) {
       await trx
         .insertInto('blob_chunks')

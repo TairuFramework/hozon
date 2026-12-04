@@ -21,11 +21,9 @@ export type NativeAdapterParams = {
   readers?: number
   busyTimeoutMs?: number
   admissionTimeoutMs?: number
-  /** Override the native build default for admission expiry on this database. */
   expireAdmissions?: boolean
 }
 
-/** Owns one Rust engine handle. The native implementation is supplied by the host. */
 export class NativeAdapter extends AbstractSQLiteAdapter {
   #database: Promise<NativeDBHandle>
   #params: NativeAdapterParams
@@ -48,7 +46,6 @@ export class NativeAdapter extends AbstractSQLiteAdapter {
       journalMode: 'wal',
       expireAdmissions: params.expireAdmissions,
     })
-    // Opening is eager: preserve rejection for callers without an unhandled rejection.
     void this.#database.catch(() => {})
     this.#dialect = new NativeDialect({
       sqlite: params.sqlite,

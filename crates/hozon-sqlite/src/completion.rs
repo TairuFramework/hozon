@@ -1,4 +1,3 @@
-//! Owned completions shared by Rust and FFI hosts. Callbacks must submit, not wait.
 use crate::{Error, Result};
 use std::{
     cell::Cell,
@@ -12,13 +11,9 @@ pub(crate) fn enter_engine_thread() {
     ENGINE_THREAD.set(true);
 }
 
-/// Invoked exactly once on an engine-owned thread. Submit follow-up work with
-/// the callback API; blocking wrappers must not be called inside a callback.
 pub type Callback<T> = Box<dyn FnOnce(Result<T>) + Send + 'static>;
 pub(crate) type Job = Box<dyn FnOnce() + Send + 'static>;
 
-/// Lifecycle work and failures after a worker has stopped use an engine-owned thread.
-/// No task waits on admission or the reader pool here.
 pub(crate) fn dispatch(job: Job) {
     static CONTROL: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
     let sender = CONTROL.get_or_init(|| {
@@ -34,13 +29,11 @@ pub(crate) fn dispatch(job: Job) {
             .expect("unable to start SQLite lifecycle thread");
         send
     });
-    // The process-wide receiver lives until process exit and catches job panics.
     if let Err(error) = sender.send(job) {
         let _ = catch_unwind(AssertUnwindSafe(error.0));
     }
 }
 
-/// An unwinding operation must still settle its owned completion exactly once.
 pub(crate) struct Completion<T: Send + 'static>(Option<Callback<T>>);
 impl<T: Send + 'static> Completion<T> {
     pub fn new(callback: Callback<T>) -> Self {

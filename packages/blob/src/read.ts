@@ -32,7 +32,6 @@ export async function hasBlob(ctx: ReadContext, id: string): Promise<boolean> {
 export async function getChunkDigests(ctx: ReadContext, id: string): Promise<Array<Uint8Array>> {
   const blobID = ctx.codec.canonicalize(id)
   const store = await getBlobStore(ctx.db)
-  // Only local entries advertise manifests to peers.
   const entry = await store.getEntry(blobID)
   if (entry?.state !== 'local') return []
   return await store.getChunkDigests(blobID)

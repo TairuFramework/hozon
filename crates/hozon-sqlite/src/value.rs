@@ -57,7 +57,6 @@ pub(crate) fn execute(
     {
         let mut cursor = statement.query(params_from_iter(params))?;
         while let Some(row) = cursor.next()? {
-            // SQLite may reprepare a cached statement on its first step.
             let column_count = row.as_ref().column_count();
             let mut values = Vec::with_capacity(column_count);
             for index in 0..column_count {
@@ -66,7 +65,6 @@ pub(crate) fn execute(
             rows.push(values);
         }
     }
-    // SQLITE_DONE also refreshes metadata when the query returns no rows.
     let columns = statement
         .column_names()
         .map(String::from)
@@ -83,7 +81,6 @@ pub(crate) fn execute(
     })
 }
 
-// SQLite marks journal_mode as writable even when it only queries the current mode.
 fn is_journal_query(sql: &str) -> bool {
     let sql = sql.trim().trim_end_matches(';').trim();
     sql.eq_ignore_ascii_case("PRAGMA journal_mode")

@@ -42,7 +42,6 @@ export async function collect(
     try {
       const decision = await lockBlobs(ctx.root, [blobID], async (tx) => {
         const store = await getBlobStore(tx)
-        // Serialise lock-free ref removals before deciding from their committed refs.
         const released = await store.listReleases({
           releasedBefore,
           blobID,

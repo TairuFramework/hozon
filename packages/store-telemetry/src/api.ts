@@ -55,7 +55,6 @@ export function createTelemetryStoreAPI(
         .orderBy('start_time')
         .orderBy('seq')
         .execute()
-      // Decode only the JSON column; nested JSON-looking strings are payload values.
       return rows.map((row) =>
         typeof row.data === 'string' ? (JSON.parse(row.data) as StoredSpan) : row.data,
       )

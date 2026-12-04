@@ -1,5 +1,3 @@
-//! Each database owns a writer and reader pool. Lifecycle open/close uses one
-//! process-wide control thread, so slow lifecycle work can delay other databases.
 use crate::{
     Admission, AdmissionID, Error, Mode, OpenOptions, QueryResult, Result, Stats, TxID, Value,
     WritePriority,
@@ -176,8 +174,6 @@ impl Engine {
         reply: AdmissionWork,
     ) -> AdmissionID {
         let id = next_id();
-        // A custom clock may panic. Keep the completion outside the state lock until
-        // all caller-side validation has finished, so its unwind guard can settle it.
         let started = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.options.clock.now()
         })) {
@@ -281,13 +277,11 @@ impl Engine {
         }
     }
     pub fn close(&self) -> Result<()> {
-        // Holding this mutex through join makes concurrent close callers wait for shutdown.
         let mut worker = lock(&self.worker);
         let Some(handle) = worker.take() else {
             return Ok(());
         };
         shutdown(&self.shared, false);
-        // Repeat interrupts to cover a statement starting just after the close signal.
         while !handle.is_finished() {
             {
                 let state = lock(&self.shared.state);
@@ -429,7 +423,6 @@ fn run(
             }
             continue;
         }
-        // Admissions never occupy this command queue, so the holder can always finish.
         if let Some(command) = state.commands.pop_front() {
             drop(state);
             handle_command(&connection, &shared, command);
@@ -456,7 +449,6 @@ fn run(
             drop(state);
             let result = connection.execute_batch("BEGIN IMMEDIATE");
             let mut state = lock(&shared.state);
-            // Expiry and grant are decided together after SQLite returns.
             let expired = expire(&mut state, &shared, &options);
             let granting = state.granting.take();
             let pending = state
@@ -528,7 +520,6 @@ fn run(
         if state.pending.is_empty()
             || (!options.expire_admissions && state.pending.iter().all(|pending| pending.warned))
         {
-            // Idle databases and already-warned release waits need no periodic wakeups.
             drop(
                 shared
                     .ready
@@ -717,10 +708,6 @@ impl Drop for TemporaryDatabase {
 }
 
 fn checkpoint(connection: &rusqlite::Connection) -> Result<(i64, i64, i64)> {
-    // Unqualified checkpoint visits temp too. On a pristine zero-byte WAL file,
-    // SQLite initializes WAL with a nested PRAGMA table_list; its temp read
-    // transaction makes the subsequent temp checkpoint return SQLITE_LOCKED.
-    // Only main owns persistent WAL data; temp has no WAL to checkpoint.
     Ok(
         connection.query_row("PRAGMA main.wal_checkpoint(TRUNCATE)", [], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
@@ -800,8 +787,6 @@ mod finish_race_tests {
             };
             let (arrived, arrival) = mpsc::channel();
             let (resume, resumed) = mpsc::channel();
-            // Pause after SQLite COMMIT and before the result reaches its callback.
-            // The real close runs concurrently and marks the engine closed here.
             if completed {
                 *lock(&engine.shared.after_sqlite_finish) = Some(Box::new(move || {
                     arrived.send(()).unwrap();

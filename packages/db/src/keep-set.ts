@@ -20,10 +20,6 @@ export function chunk<T>(
 
 type KeepTable = { keep: { trace_id: string } }
 
-// Per-transaction keep-set locks, keyed by table name. Store operations reuse the
-// caller's transaction (see withStoreTransaction), so concurrent calls sharing one
-// transaction would otherwise create the same temp table twice. Each call waits for
-// the previous holder of that (transaction, table) pair, in call order.
 const keepSetLocks = new WeakMap<object, Map<string, Promise<void>>>()
 
 async function withKeepSetLock<R>(trx: object, table: string, fn: () => Promise<R>): Promise<R> {
@@ -48,11 +44,6 @@ async function withKeepSetLock<R>(trx: object, table: string, fn: () => Promise<
   }
 }
 
-/**
- * Runs `fn` with a temporary keep table filled with `ids`, dropping it afterwards.
- * Requires a transaction. Concurrent calls on the same transaction and table are
- * serialized in call order; `fn` must not call `withKeepSet` for the same table.
- */
 export async function withKeepSet<DB, R>(
   db: Kysely<DB>,
   params: { table: string; ids: Array<string> },
@@ -93,7 +84,6 @@ async function runKeepSet<DB, R>(
     try {
       await sql`DROP TABLE ${sql.table(params.table)}`.execute(db)
     } catch (error) {
-      // Cleanup must not replace the primary failure, including an aborted transaction.
       // biome-ignore lint/correctness/noUnsafeFinally: Surface cleanup failure only without a primary failure.
       if (!failed) throw error
     }

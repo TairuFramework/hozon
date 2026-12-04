@@ -20,9 +20,7 @@ export type QueryLogsParams = {
   levels?: Array<LogLevel>
   categoryPrefix?: Array<string>
   traceID?: string
-  /** Requires traceID. */
   spanID?: string
-  /** Defaults to 'asc'. */
   order?: 'asc' | 'desc'
   limit: number
   cursor?: string
@@ -32,6 +30,5 @@ export type LogStore = {
   queryLogs(params: QueryLogsParams): Promise<{ logs: Array<StoredLog>; cursor?: string }>
   getTraceLogs(traceID: string): Promise<Array<TracedLog>>
   deleteByTrace(traceIDs: Array<string>): Promise<number>
-  /** An empty or omitted keepTraceIDs keeps nothing. */
   deleteBefore(time: number, params?: { keepTraceIDs?: Array<string> }): Promise<number>
 }

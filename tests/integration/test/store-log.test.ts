@@ -257,12 +257,10 @@ describe.each(backends())('$name', (backend) => {
     const failure = db.withTransaction<{ raw: RawDB }, void>(async (tx) => {
       const trx = await tx.getStore('raw')
       return withKeepSet(trx, { table: 'keep_failure', ids: ['a', 'b'] }, async () => {
-        // On Postgres this aborts the transaction, so the keep table DROP fails as well.
         await sql`SELECT * FROM missing_table_for_keep_set`.execute(trx)
       })
     })
     await expect(failure).rejects.toThrow(/missing_table_for_keep_set/)
-    // The transaction rolled back cleanly: the store still works and the keep table is gone.
     const store = await getLogStore(db)
     await store.addLogs([sampleLog(1, 'after failure')])
     expect(await store.deleteBefore(2, { keepTraceIDs: ['x'] })).toBe(1)

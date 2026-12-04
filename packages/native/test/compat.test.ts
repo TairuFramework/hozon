@@ -50,7 +50,6 @@ async function open(kind: Kind, path: string, defaults = false): Promise<CompatD
           defaults
             ? { database: path }
             : {
-                // Pin contention timing and match native's WAL/foreign-key configuration.
                 database: path,
                 pragmas: { journalMode: 'wal', busyTimeout: busyTimeoutMs, foreignKeys: true },
               },
@@ -87,7 +86,6 @@ async function walBytes(path: string) {
   })
 }
 
-// The child never closes: SIGKILL must leave committed frames and an unfinished transaction.
 const childProgram = `
 const [kind, path, action, bindingPath, adapterURL] = process.argv.slice(1)
 const { createRequire } = await import('node:module')
@@ -275,7 +273,6 @@ for (const creator of kinds) {
       expect((await walBytes(path)).byteLength).toBeGreaterThan(32)
     })
     expect((await walBytes(path)).byteLength).toBe(0)
-    // A standalone main-file copy proves data was checkpointed, independent of WAL recovery.
     const copy = `${path}.checkpointed`
     await copyFile(path, copy)
     await withDB(other, copy, async (db) => {
@@ -412,7 +409,6 @@ test('SQLite versions meet the mobile baseline and kubun JSON/FTS queries agree'
           ).toEqual(keys)
           expect(new Set(ranked?.map((row) => row.rank)).size, query).toBe(3)
         }
-        // Default unicode61 folds case/diacritics and breaks punctuation; duplicate texts tie by key.
         expect(fts[matches.indexOf('cafe')]?.map((row) => row.entry_key).sort()).toEqual(['c', 'd'])
         expect(fts[matches.indexOf('"co operate"')]?.map((row) => row.entry_key)).toEqual(['c'])
         const ties = fts[0]?.filter((row) => row.entry_key === 'a' || row.entry_key === 'h')

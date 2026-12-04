@@ -144,7 +144,6 @@ describe('HozonDB.withTransaction', () => {
       return 'committed'
     })
 
-    // First hook threw, but the second still ran and the committed result is returned.
     expect(ran).toEqual(['first', 'second'])
     expect(result).toBe('committed')
 
@@ -229,7 +228,6 @@ describe('HozonDB.withTransaction', () => {
 
   test('cold start — migrations run before transaction starts', async () => {
     const db = createTestDB()
-    // No getStore calls before — stores not yet migrated
 
     await db.withTransaction<{ items: ItemsAPI; logs: LogsAPI }, void>(async (tx) => {
       const items = await tx.getStore('items')
@@ -558,7 +556,6 @@ describe('HozonDB.onRollback', () => {
         const items = await tx.getStore('items')
         await items.insert('reverted', 'temp')
         tx.onRollback(() => {
-          // The DB is already rolled back; a fresh non-tx read must miss the row.
           readDone = db.getStore<ItemsAPI>('items').then(async (store) => {
             observed = await store.get('reverted')
           })

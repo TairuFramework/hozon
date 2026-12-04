@@ -192,7 +192,6 @@ fn sqlite_busy_preserves_error_code_and_timeout() {
     let path = f.path.with_extension("locked.db");
     let external = Connection::open(&path).unwrap();
     external.execute_batch("CREATE TABLE items(value)").unwrap();
-    // ATTACH is permitted by SQLite query_only; it does not mutate either database.
     f.pool
         .execute_read_sync(
             "ATTACH DATABASE ? AS locked",

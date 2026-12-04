@@ -464,7 +464,6 @@ fn rejects_multiple_statements_and_transaction_control_without_losing_ownership(
         assert_eq!(f.count(Some(a.tx_id)), 0);
     }
     f.registry.rollback(f.db, a.tx_id).unwrap();
-    // An outside read must never leave an explicit transaction on a pooled connection.
     assert!(
         f.registry
             .execute(f.db, None, "BEGIN", &[], Mode::Read)
@@ -512,7 +511,6 @@ fn sqlite_failures_preserve_or_release_ownership_as_sqlite_requires() {
         .unwrap();
     assert!(f.registry.commit(f.db, a.tx_id).is_err());
     f.registry.rollback(f.db, a.tx_id).unwrap();
-    // Autocommit failure at COMMIT must also roll back and free the writer.
     assert!(
         f.registry
             .execute(
@@ -805,7 +803,6 @@ fn memory_writer_runs_while_reader_statement_is_in_progress() {
             Mode::Write,
         )
         .unwrap();
-    // Open the same URI on the old implementation to reproduce shared-cache locks.
     let path = memory_path(&registry, db);
     let path = if path.as_os_str().is_empty() {
         format!("file:hozon-memory-{db}?mode=memory&cache=shared")

@@ -1,9 +1,7 @@
-//! Rust work on an active writer transaction, with no connection ownership escape.
 use crate::{DBID, Error, Result, TxID, completion::Completion};
 use rusqlite::{CachedStatement, Connection, Params, Row};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-/// A borrowed writer connection. Transaction ownership stays with the engine.
 pub struct TxConnection<'a> {
     connection: &'a Connection,
     db: DBID,
@@ -33,8 +31,6 @@ impl TxConnection<'_> {
         reject_transaction_control(sql)?;
         Ok(self.connection.query_row(sql, params, f)?)
     }
-    /// Roll back this span on errors and unwinding, preserving earlier writes.
-    /// Nested calls are supported by SQLite's stack of identically named savepoints.
     pub fn atomic<T>(&self, f: impl FnOnce(&TxConnection<'_>) -> Result<T>) -> Result<T> {
         self.connection.execute_batch("SAVEPOINT hozon_job")?;
         let mut guard = Savepoint {
@@ -54,8 +50,6 @@ struct Savepoint<'a> {
 impl Drop for Savepoint<'_> {
     fn drop(&mut self) {
         if !self.released {
-            // Never replace the original error or double-panic during unwinding.
-            // A SQLite-initiated whole-transaction rollback is detected by Job::run.
             let _ = self
                 .connection
                 .execute_batch("ROLLBACK TO hozon_job; RELEASE hozon_job");
@@ -89,8 +83,6 @@ fn reject_transaction_control(mut sql: &str) -> Result<()> {
     Ok(())
 }
 
-/// Work executed on the writer thread. Jobs must not call blocking registry APIs;
-/// use the borrowed connection or submit follow-up work through callback APIs.
 pub type TxJob<T> = Box<dyn FnOnce(&TxConnection<'_>) -> Result<T> + Send + 'static>;
 
 pub(crate) trait JobCommand: Send {

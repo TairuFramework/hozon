@@ -24,7 +24,6 @@ async function runConformancePhase(): Promise<Array<ConformanceResult>> {
       return new SQLocalAdapter({ database: current })
     },
     async cleanup() {
-      // The case already closed its adapter; delete the file through a fresh client.
       if (current === undefined) return
       const client = new SQLocalAdapter({ database: current })
       current = undefined

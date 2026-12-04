@@ -40,7 +40,6 @@ function setupHookTiming(ctx: CaseContext) {
   const boundary: { completed?: 'commit' | 'rollback' } = {}
   const dialect = ctx.adapter.dialect
   const createDriver = dialect.createDriver
-  // Observe driver completion synchronously in hooks; queued reads can hide early hooks.
   dialect.createDriver = function () {
     const driver = createDriver.call(this)
     const begin = driver.beginTransaction.bind(driver)
@@ -71,7 +70,6 @@ export const transactionCases: Array<ConformanceCase> = [
     async run(ctx) {
       const db = setup(ctx)
       await db.withTransaction<Stores, void>(async (tx) => {
-        // Reads must use the transaction provider; outside APIs retain their original executor.
         const first = await tx.getStore('first')
         await first.insert('visible')
         assert.deepEqual(await first.list(), ['visible'])

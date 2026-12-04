@@ -73,7 +73,6 @@ describe.each(backendsNamed('postgres'))('$name lock failure cleanup', (backend)
         if (!tx.withSavepoint) throw new Error('Missing savepoints')
         await expect(
           tx.withSavepoint(async (sp) => {
-            // SET uses the same transaction connection as the lock helpers.
             const query = (await sp.getStore('probe')) as { query: Kysely<Record<string, unknown>> }
             await sql`SET LOCAL lock_timeout = '100ms'`.execute(query.query)
             await withKeyLocks(sp, 'items', [['a'], ['b']], async () => {})
@@ -173,7 +172,6 @@ describe.each(backendsNamed('postgres'))('$name batched key locks', (backend) =>
         )
         const attempt = async (expected: boolean) => {
           for (const id of hashes) {
-            // Each try-lock lives in its own transaction, so a successful probe releases it.
             await other.withTransaction(async (tx) => {
               const result = await sql<{
                 acquired: boolean
@@ -223,7 +221,6 @@ describe.each(backendsNamed('postgres'))('$name batched key locks', (backend) =>
         await sql`SELECT pg_advisory_xact_lock(${low.id}::bigint)`.execute(connection)
         ready.resolve()
         await release.promise
-        // If the contender acquired high before blocking on low, this deadlocks.
         await withKeyLocks(tx, 'items', [[high.key], [low.key]], async () => {})
       })
       await ready.promise

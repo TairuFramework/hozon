@@ -293,7 +293,6 @@ test('entry mutations wait for a caller holding the blob lock', async () => {
 test('a writer between entry removal and byte deletion keeps its bytes', async () => {
   const { db, service, backend, store } = await setup()
   await service.write(write())
-  // Persist the same durable boundary that survives a process exit.
   await withBlobLocks(db, [id], async (tx) => {
     const target = await getBlobStore(tx)
     await target.deleteEntry(id)
@@ -469,7 +468,6 @@ test.each(['stageChunk', 'completeFetch'] as const)(
         : service.completeFetch({ id: id, owner: 'owner-a' }).then((result) => result.entry)
     const rejected = expect(pending).rejects.toThrow(BlobNotFoundError)
     await parked.entered
-    // A different chunk size replaces the session even for a single-chunk body.
     await service.beginFetch({
       id: id,
       owner: 'owner-a',

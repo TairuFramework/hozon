@@ -118,7 +118,6 @@ export const storeLogCases: Array<ConformanceCase> = [
       db.register(logStoreDefinition)
       const store = await getLogStore(db)
       await store.addLogs([log(1, 'a', 'a'), log(1, 'b', 'b'), log(1, 'c', 'c'), log(5, 'd', 'd')])
-      // Keep-set calls in one transaction are serialized in call order.
       const counts = await db.withTransaction(async (tx) => {
         const txStore = await getLogStore(tx)
         return Promise.all([

@@ -2,7 +2,6 @@ import { createRequire } from 'node:module'
 import type { NativeSQLite } from '@hozon/adapter'
 
 const require = createRequire(import.meta.url)
-// Per-database capability reflects the selected open policy, including release overrides.
 export type SQLiteBinding = NativeSQLite & { admissionExpiry(db: string): boolean }
 export function loadBinding(): SQLiteBinding {
   try {

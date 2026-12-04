@@ -76,7 +76,6 @@ describe.each(backends())('$name', (backend) => {
         getLogger(['app']).info('traced, kept')
         getLogger(['app', 'noisy']).info('excluded category')
         getLogger(['hozon', 'db']).info('self-excluded')
-        // The async context follows `await`, so later records stay traced.
         await Promise.resolve()
         getLogger(['app', 'child']).warn('traced after await')
         span.end()
@@ -101,7 +100,6 @@ describe.each(backends())('$name', (backend) => {
     const live = await open(true)
     live.register(logStoreDefinition)
     const liveStore = await getLogStore(live)
-    // The first batch goes to the closed database (a real driver failure), later ones succeed.
     let target: LogStore = closedStore
     const store: LogStore = { ...liveStore, addLogs: (logs) => target.addLogs(logs) }
 

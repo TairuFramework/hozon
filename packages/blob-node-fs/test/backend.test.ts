@@ -170,8 +170,7 @@ describe.each(backends)('$name', ({ create }) => {
     const chunkSize = 1024
     const chunk0 = BLOB.subarray(0, 1024)
     const chunk1 = BLOB.subarray(1024, 2048)
-    const chunk2 = BLOB.subarray(2048, 4096) // final chunk spans the remaining bytes
-    // Land them out of order at their absolute offsets.
+    const chunk2 = BLOB.subarray(2048, 4096)
     await backend.writeChunk('stg-chunks', 1 * chunkSize, chunk1)
     await backend.writeChunk('stg-chunks', 2 * chunkSize, chunk2)
     await backend.writeChunk('stg-chunks', 0 * chunkSize, chunk0)

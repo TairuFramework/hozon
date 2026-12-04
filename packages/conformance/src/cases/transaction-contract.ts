@@ -60,7 +60,6 @@ async function setup(ctx: CaseContext): Promise<Fixture> {
   return { db, root: await db.getStore<RowsAPI>('rows') }
 }
 
-// Observe real BEGIN calls without replacing their behavior.
 async function setupCountingBegins(ctx: CaseContext) {
   const dialect = ctx.adapter.dialect
   const createDriver = dialect.createDriver
@@ -208,7 +207,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
         const rows = await tx.getStore('rows')
         assert.equal(await rows.loader.load('x'), 'before')
         await rows.write({ id: 'x', version: 2, value: 'after' })
-        // compareWrite bypasses this anonymous loader, like a future native kernel.
         assert.equal(await rows.loader.load('x'), 'before')
         db.invalidateTransactionLoaders(tx)
         assert.equal(await rows.loader.load('x'), 'after')
@@ -228,7 +226,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
           (admission) => ({ admission, error: undefined }),
           (error: unknown) => ({ admission: undefined, error }),
         )
-        // This must run before the pending begin settles.
         await within(
           sqlite.execute(db, holder.txID, 'SELECT 1', [], 'read'),
           'holder with queued admission',
@@ -242,7 +239,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
         assert.ok(/expir|timeout|timed out/i.test(message))
         assert.ok(/caller/i.test(message))
         assert.ok(/holder/i.test(message))
-        // Expiring a waiter must not revoke or block the holder.
         await sqlite.execute(db, holder.txID, 'SELECT 1', [], 'read')
       } finally {
         await sqlite.rollback(db, holder.txID)
@@ -286,8 +282,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
     async run(ctx) {
       assert.ok(ctx.admissionControl)
       const { sqlite, db, timeoutMs } = await ctx.admissionControl(ctx.adapter)
-      // Exercise release before, at, and after the deadline. The Rust suite
-      // additionally stresses the critical section with an injected clock.
       for (const factor of [0, 1, 2, 0, 1, 2]) {
         const holder = await within(sqlite.beginWrite(db).granted, 'race holder')
         const queued = sqlite.beginWrite(db, { timeoutMs }).granted.then(
@@ -299,7 +293,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
         const outcome = await within(queued, 'racing admission')
         if (outcome.admission) {
           const granted = outcome.admission
-          // Model JS giving up just after native grant.
           await sqlite.abandon(db, granted.admissionID)
           await assert.rejects(
             () => sqlite.execute(db, granted.txID, 'SELECT 1', [], 'read'),
@@ -313,7 +306,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
           assert.ok(/caller/i.test(message))
           assert.ok(/holder/i.test(message))
         }
-        // A rejected begin that secretly won the writer would block this.
         const next = await within(sqlite.beginWrite(db).granted, 'writer after admission race')
         await sqlite.rollback(db, next.txID)
       }
@@ -341,7 +333,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
         assert.deepEqual(await rows.list(), ['a1', 'a2', 'a3'])
         await rows.insert('b')
       })
-      // Observe rejection immediately while A still owns the writer.
       const settled = Promise.allSettled([a, b])
       try {
         await turn()
@@ -428,7 +419,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
             savepoint<Stores, void>(async (sp) => {
               const scoped = await sp.getStore('rows')
               await scoped.write({ id: 'x', version: 2, value: 'inside' })
-              // Populate both registries with the value that must be discarded.
               rows.loader.clear('x')
               assert.equal(await rows.loader.load('x'), 'inside')
               assert.equal(await scoped.loader.load('x'), 'inside')
@@ -498,7 +488,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
           assert.deepEqual(await within(outside, 'outside compareWrite reader'), original)
         })
       } finally {
-        // On failure the callback rolls back, freeing a queued single-connection read.
         if (outside) await within(outside, 'outside reader cleanup')
       }
       assert.deepEqual(await root.read('x'), updated)
@@ -583,7 +572,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
           })
         })
       })
-      // Assert outside the isolated hook, whose errors would be logged only.
       assert.equal(committedAtHook, true)
       assert.equal(releasedAtHook, true)
       assert.ok(followup)
@@ -628,7 +616,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
           assert.deepEqual(await rows.write(updated), { changed: true })
           assert.deepEqual(await rows.read('x'), updated)
           outside = root.read('x')
-          // Observe either outcome immediately, including unexpected rejection.
           void outside.then(
             () => {
               settled = true
@@ -639,7 +626,6 @@ export const transactionContractCases: Array<ConformanceCase> = [
           )
           await turn()
           assert.equal(settled, false)
-          // The queued root read must not prevent more active commands.
           await rows.insert('pending')
           assert.deepEqual(await rows.list(), ['pending', 'x'])
           if (rollback) throw new Error('writer rollback')

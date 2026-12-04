@@ -89,7 +89,6 @@ impl ReaderPool {
                     crate::completion::enter_engine_thread();
                     let result =
                         catch_unwind(AssertUnwindSafe(|| reader_loop(&connection, &shared)));
-                    // Finalize the reader's cached statements and close its connection before join returns.
                     drop(connection);
                     if result.is_err() {
                         stop(&shared, true);
@@ -120,8 +119,6 @@ impl ReaderPool {
         state.jobs.push_back(ReadJob { sql, params, reply });
         self.shared.ready.notify_one();
     }
-    /// One extra connection is reserved for caller-thread reads. Leasing never
-    /// waits for a connection or an async worker; contention requests async fallback.
     pub fn execute_read_sync(&self, sql: &str, params: &[Value]) -> Result<QueryResult> {
         let lease = {
             let mut state = lock(&self.shared.state);
@@ -156,7 +153,6 @@ impl ReaderPool {
             result
         };
         drop(state);
-        // Return the connection even if execution unwinds. Close waits for this.
         drop(lease);
         result
     }
@@ -187,10 +183,8 @@ impl ReaderPool {
                     .unwrap_or_else(|p| p.into_inner())
                     .0;
             }
-            // Finalize cached statements before the engine removes its private file.
             state.sync_connection.take();
         }
-        // Only lifecycle/writer threads join readers; submission never waits for a connection.
         for worker in lock(&self.workers).drain(..) {
             while !worker.is_finished() {
                 for interrupt in &self.interrupts {

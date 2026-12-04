@@ -150,7 +150,6 @@ describe.each(backends())('$name', (backend) => {
         '0-init': {
           async up(db) {
             attempts++
-            // No `ifNotExists`: a table left behind by the failed attempt would break the retry.
             await db.schema.createTable('lc_flaky').addColumn('id', 'integer').execute()
             if (attempts === 1) throw new Error('migration failed on first open')
           },

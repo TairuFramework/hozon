@@ -1,13 +1,11 @@
 import type { SQLiteBindValue } from 'expo-sqlite'
 
-/** Converts Kysely parameters to values expo-sqlite binds consistently. */
 export function serialize(parameters: Array<unknown>): Array<SQLiteBindValue> {
   return parameters.map((parameter): SQLiteBindValue => {
     if (typeof parameter === 'string' || typeof parameter === 'number') {
       return parameter
     }
     if (typeof parameter === 'boolean') {
-      // Match AbstractSQLiteAdapter.coerceFilterValue and the other SQLite drivers.
       return parameter ? 1 : 0
     }
     if (parameter === null || parameter === undefined) {

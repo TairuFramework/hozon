@@ -44,7 +44,6 @@ export function reclaimOnRollback(ctx: ManageContext, tx: StoreProvider, blobID:
   tx.onRollback(() => {
     rolledBack = true
   })
-  // A savepoint rollback must wait until its parent releases the connection.
   outer.onCommit(() => {
     if (rolledBack) run()
   })
@@ -61,7 +60,6 @@ export async function reclaim(ctx: ManageContext, blobID: string): Promise<void>
 export async function deleteBytes(ctx: ManageContext, blobID: string): Promise<void> {
   await lockBlobs(ctx.root, [blobID], async (tx) => {
     const store = await getBlobStore(tx)
-    // A publisher can clear the journal while this worker waits for the lock.
     if ((await getFreshEntry(store, blobID))?.state !== 'local') await ctx.backend.delete(blobID)
     await store.deleteByteDeletion(blobID)
   })
