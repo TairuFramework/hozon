@@ -7,7 +7,7 @@ import type {
 } from '@hozon/adapter'
 import { getLogger, type Logger } from '@sozai/log'
 import { type Compilable, Kysely, sql } from 'kysely'
-import { type Migration, Migrator } from 'kysely/migration'
+import { MIGRATION_LOCK_ID, type Migration, Migrator } from 'kysely/migration'
 
 import type { BatchLoader, BatchLoaderParams } from './batch-loader.js'
 import { withTransactionalDDL } from './dialect.js'
@@ -703,15 +703,32 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
       return
     }
 
-    const migrator = new Migrator({
-      db: this.#db,
-      provider: { getMigrations: () => Promise.resolve(migrations) },
-      migrationTableName: `${this.#tablePrefix}_${name}_migration`,
-      migrationLockTableName: `${this.#tablePrefix}_${name}_migration_lock`,
-    })
+    const migrationLockTableName = `${this.#tablePrefix}_${name}_migration_lock`
+    const run = (db: Kysely<Record<string, unknown>>) => {
+      return new Migrator({
+        db,
+        provider: { getMigrations: () => Promise.resolve(migrations) },
+        migrationTableName: `${this.#tablePrefix}_${name}_migration`,
+        migrationLockTableName,
+      }).migrateToLatest()
+    }
+    const migrate = () => {
+      if (this.#adapter.kind !== 'postgres') return run(this.#db)
+
+      return this.#db.connection().execute(async (db) => {
+        const adapter = db.getExecutor().adapter
+        const options = { lockTable: migrationLockTableName, lockRowId: MIGRATION_LOCK_ID }
+        await adapter.acquireMigrationLock(db, options)
+        try {
+          return await run(db)
+        } finally {
+          await adapter.releaseMigrationLock(db, options)
+        }
+      })
+    }
     const transactionContext = this.#adapter.transactionContext
-    const run = () => migrator.migrateToLatest()
-    const result = transactionContext == null ? await run() : await transactionContext.run(run)
+    const result =
+      transactionContext == null ? await migrate() : await transactionContext.run(migrate)
     if (result.error != null) {
       throw result.error
     }

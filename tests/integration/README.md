@@ -15,3 +15,7 @@ fail when `CI=true`. For repeated local runs, start the bundled server once:
 docker compose up -d --wait
 HOZON_POSTGRES_URL=postgres://postgres:hozon@localhost:5432/postgres pnpm run test:integration
 ```
+
+The migration concurrency regression requires a PostgreSQL superuser, as provided by the bundled container.
+It locks `pg_description` to pause introspection after its catalog snapshot while another prefix commits a table drop.
+This forces the stale relation lookup without timing sleeps or replacing database functions.
