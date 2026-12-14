@@ -219,6 +219,9 @@ catalogs:
     '@sozai/bytes':
       specifier: ^0.1.0
       version: 0.1.0
+    '@sozai/cache':
+      specifier: ^0.1.0
+      version: 0.1.0
     '@sozai/codec':
       specifier: ^0.5.0
       version: 0.5.0
@@ -566,6 +569,9 @@ importers:
       '@hozon/adapter':
         specifier: workspace:^
         version: link:../adapter
+      '@sozai/cache':
+        specifier: 'catalog:'
+        version: 0.1.0
       kysely:
         specifier: 'catalog:'
         version: 0.29.9
@@ -2425,6 +2431,9 @@ packages:
 
   '@sozai/bytes@0.1.0':
     resolution: {integrity: sha512-ADQhbN6mHjc7XePBh2W1Bo/fyTHSITRGlzgWmldcrbdmWIfNrf7LUpkrhB5b2u1rN/ijy8MFlEnl0ZRXwnwskg==}
+
+  '@sozai/cache@0.1.0':
+    resolution: {integrity: sha512-qXFj++nPMUmlLnzwZxXeiEn8paGFnNFVXsX8CO6cVlP7MXmmkozrutGXXev9MRfbyh/q6mSo9c5JkxsB32r3ow==}
 
   '@sozai/codec@0.5.0':
     resolution: {integrity: sha512-yhZYnhdHFmT+qGLe3C43DQe6vu0VJUJXHWtBiDcT3Sl+0X5y8fAXTfzclPXE8j6wCNMXqlsew5LZbFfZwos1Yw==}
@@ -6986,6 +6995,8 @@ snapshots:
   '@sozai/async@0.4.6': {}
 
   '@sozai/bytes@0.1.0': {}
+
+  '@sozai/cache@0.1.0': {}
 
   '@sozai/codec@0.5.0': {}
 
