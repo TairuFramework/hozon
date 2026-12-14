@@ -1,4 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
+import { LRUCache } from '@sozai/cache'
 
 const STATEMENT_CACHE_SIZE = 256
 
@@ -32,22 +33,14 @@ function toMetadataValue(value: number | bigint): number | bigint {
 
 export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
   let closed = false
-  const statements = new Map<string, StatementSync>()
+  const statements = new LRUCache<string, StatementSync>({ maxEntries: STATEMENT_CACHE_SIZE })
 
   function getStatement(sql: string): StatementSync {
     let statement = statements.get(sql)
-    if (statement) {
-      statements.delete(sql)
-    } else {
+    if (statement === undefined) {
       statement = database.prepare(sql)
-      if (statements.size >= STATEMENT_CACHE_SIZE) {
-        const oldest = statements.keys().next().value
-        if (oldest !== undefined) {
-          statements.delete(oldest)
-        }
-      }
+      statements.set(sql, statement)
     }
-    statements.set(sql, statement)
     return statement
   }
 
