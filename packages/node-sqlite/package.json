@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@hozon/adapter": "workspace:^",
+    "@sozai/cache": "catalog:",
     "kysely": "catalog:"
   },
   "devDependencies": {

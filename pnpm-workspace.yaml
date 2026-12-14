@@ -37,6 +37,7 @@ catalog:
   '@playwright/test': 1.65.2
   '@sozai/async': ^0.4.6
   '@sozai/bytes': ^0.1.0
+  '@sozai/cache': ^0.1.0
   '@sozai/codec': ^0.5.0
   '@sozai/json': ^0.4.0
   '@sozai/lock': ^0.1.2
