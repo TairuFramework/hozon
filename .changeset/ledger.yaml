@@ -177,6 +177,10 @@
   dir: packages/db
   intents:
     - prepared-queries
+"@hozon/db@0.5.7":
+  dir: packages/db
+  intents:
+    - concurrent-migration-introspection
 "@hozon/expo@0.1.0":
   dir: packages/expo
   intents:
@@ -237,6 +241,10 @@
   dir: packages/node-sqlite
   intents:
     - statement-cache
+"@hozon/node-sqlite@0.3.3":
+  dir: packages/node-sqlite
+  intents:
+    - sozai-cache
 "@hozon/otel@0.1.0":
   dir: packages/otel
   intents:

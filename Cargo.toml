@@ -8,11 +8,10 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
-rusqlite = { version = "=0.43.0", features = ["bundled"] }
-napi = { version = "=3.16.3", default-features = false, features = ["napi4"] }
-napi-derive = "=3.7.2"
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
+napi = { version = "=3.17.0", default-features = false, features = ["napi4"] }
+napi-derive = "=3.8.0"
 napi-build = "=2.7.0"
-serde_json = { version = "=1.0.154", features = ["float_roundtrip", "preserve_order"] }
 hozon-sqlite = { path = "crates/hozon-sqlite" }
 
 [profile.release]

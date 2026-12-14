@@ -1,5 +1,11 @@
 # @hozon/node-sqlite
 
+## 0.3.3
+
+### Patch Changes
+
+- Use @sozai/cache for bounded LRU caches.
+
 ## 0.3.2
 
 ### Patch Changes

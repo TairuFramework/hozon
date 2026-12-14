@@ -1,5 +1,11 @@
 # @hozon/db
 
+## 0.5.7
+
+### Patch Changes
+
+- Lock PostgreSQL migrations before schema introspection so concurrent instances with different table prefixes cannot inspect tables being replaced.
+
 ## 0.5.6
 
 ### Patch Changes
