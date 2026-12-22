@@ -11,6 +11,7 @@
     "build:types": "turbo run build:types",
     "build:types:ci": "pnpm run -r build:types:ci",
     "check:comments": "kigu-check-comments check",
+    "check:error-codes": "kigu-check-error-codes check",
     "check:skills": "kigu-check-skills",
     "format": "biome format --write .",
     "lint": "biome check --write ./packages ./tests",

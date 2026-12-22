@@ -27,6 +27,7 @@ test.each([
   ['commit', 'HOZON_WORKER_STOPPED: stopped', 'HZ09', 'WORKER_STOPPED'],
   ['rollback', 'HOZON_INVALID_TRANSACTION: invalid', 'HZ02', 'INVALID_TRANSACTION'],
   ['execute', 'HOZON_SQLITE: SQLite: no such table: documents', 'HZ01', 'SQLITE_FAILED'],
+  ['executeSync', 'HOZON_INVALID_INPUT: invalid binding', 'HZ02', 'INVALID_INPUT'],
   ['both', 'HOZON_IO: failed commit', 'HZ01', 'IO_FAILED'],
 ])('preserves the native error for %s', async (...[operation, message, code, reason]) => {
   const cause = new Error(message)
@@ -42,6 +43,10 @@ test.each([
     operation === 'rollback'
   )
     sqlite[operation] = fail
+  if (operation === 'executeSync')
+    sqlite.execute = () => {
+      throw cause
+    }
   if (operation === 'beginWrite')
     sqlite.beginWrite = () => {
       throw cause
@@ -59,7 +64,8 @@ test.each([
   const db = new Kysely({ dialect: adapter.dialect })
   async function run() {
     if (operation === 'close') return adapter.close()
-    if (operation === 'execute' || operation === 'open') return sql`select 1`.execute(db)
+    if (operation === 'execute' || operation === 'executeSync' || operation === 'open')
+      return sql`select 1`.execute(db)
     return db.transaction().execute(async () => {
       if (operation === 'rollback') throw new Error('abort')
     })
@@ -71,7 +77,11 @@ test.each([
 
 test('codes the admission timeout and the late grant', async () => {
   const pending = Promise.withResolvers<NativeAdmission>()
-  const sqlite = stub({ beginWrite: () => ({ admissionID: '1', granted: pending.promise }) })
+  const abandon = vi.fn(async () => {})
+  const sqlite = stub({
+    abandon,
+    beginWrite: () => ({ admissionID: '3', granted: pending.promise }),
+  })
   const adapter = new NativeAdapter({ sqlite, database: ':memory:', admissionTimeoutMs: 5 })
   const db = new Kysely({ dialect: adapter.dialect })
   using create = vi.spyOn(AdapterErrors, 'create')
@@ -80,8 +90,11 @@ test('codes the admission timeout and the late grant', async () => {
     data: { reason: 'ADMISSION_EXPIRED' },
     message: 'Native admission wait expired',
   })
-  pending.resolve(grant)
+  expect(abandon).toHaveBeenCalledWith('1', '3')
+  const lateGrant = { ...grant, admissionID: '4' }
+  pending.resolve(lateGrant)
   await vi.waitFor(() => {
+    expect(abandon).toHaveBeenNthCalledWith(2, '1', lateGrant.admissionID)
     expect(create).toHaveBeenCalledWith('ADMISSION_EXPIRED', {
       message: 'Native admission wait expired after grant',
     })

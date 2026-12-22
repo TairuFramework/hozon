@@ -68,3 +68,14 @@ Reconciliation is opt-in and requires an explicit minimum age. It retains keys w
 Written staging bytes read back unchanged until re-written, committed, or aborted.
 Re-staging identical verified bytes at the same offsets preserves staging content.
 The filesystem backend uses plain files, written in place and never moved before commit.
+
+## Blob service errors
+
+The blob service distinguishes missing blobs, non-local blobs and missing transfers.
+All three errors extend or instantiate `BlobNotFoundError` and carry code `HZ05`.
+Use `BlobErrors.is(error, 'BLOB_NOT_LOCAL')` from `@hozon/blob` to identify a non-local blob.
+The other reasons are `BLOB_NOT_FOUND` and `TRANSFER_NOT_FOUND`.
+
+`@hozon/blob-id` exports `BlobIDErrors` for `BLOB_ID_INVALID`.
+`@hozon/store-blob` exports `StoreBlobErrors` for `CURSOR_INVALID`.
+Both errors carry code `HZ02`.

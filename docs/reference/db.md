@@ -272,7 +272,9 @@ Plain queries through a retained API's captured Kysely execute in the still-open
 
 `chunk(items: Iterable<T>, size = IN_LIST_CHUNK, options?: { unique?: boolean })` returns arrays of at most `size` values.
 `IN_LIST_CHUNK` is the exported helper chunking default, `500`.
-The hozon-sqlite driver accepts up to SQLite's per-connection variable limit; exceeding it throws `HOZON_INVALID_INPUT` with the limit value.
+The hozon-sqlite driver accepts up to SQLite's per-connection variable limit.
+Above that limit, the driver reports `HOZON_INVALID_INPUT` with the limit value.
+`@hozon/native` preserves the message and assigns `HZ02` with reason `INVALID_INPUT`.
 The size must be a positive integer. Invalid sizes throw `RangeError`.
 Input iteration order is preserved. With `unique: true`, Set equality removes duplicates while preserving first-occurrence order.
 Sparse array holes become `undefined`, following iterable semantics.
