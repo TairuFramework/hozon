@@ -1,5 +1,6 @@
 import {
   AbstractSQLiteAdapter,
+  fromNativeError,
   type NativeDBHandle,
   type NativeSQLite,
   type NativeTransactionRef,
@@ -7,7 +8,7 @@ import {
 } from '@hozon/adapter'
 import type { DatabaseConnection } from 'kysely'
 
-import { NativeConnection, NativeDialect } from './driver.js'
+import { callNative, NativeConnection, NativeDialect } from './driver.js'
 
 export type { NativePendingAdmission, NativeSQLite } from '@hozon/adapter'
 
@@ -40,12 +41,20 @@ export class NativeAdapter extends AbstractSQLiteAdapter {
         params.admissionTimeoutMs > 2147483647)
     )
       throw new Error('admissionTimeoutMs must be an integer from 1 to 2147483647')
-    this.#database = params.sqlite.open(params.database, {
-      readers: params.readers ?? 4,
-      busyTimeoutMs: params.busyTimeoutMs ?? 5000,
-      journalMode: 'wal',
-      expireAdmissions: params.expireAdmissions,
-    })
+    try {
+      this.#database = params.sqlite
+        .open(params.database, {
+          readers: params.readers ?? 4,
+          busyTimeoutMs: params.busyTimeoutMs ?? 5000,
+          journalMode: 'wal',
+          expireAdmissions: params.expireAdmissions,
+        })
+        .catch((error) => {
+          throw fromNativeError(error)
+        })
+    } catch (error) {
+      throw fromNativeError(error)
+    }
     void this.#database.catch(() => {})
     this.#dialect = new NativeDialect({
       sqlite: params.sqlite,
@@ -53,7 +62,10 @@ export class NativeAdapter extends AbstractSQLiteAdapter {
       destroy: () => this.close(),
       admissionTimeoutMs: params.admissionTimeoutMs,
     })
-    this.#close = async () => params.sqlite.close(await this.#database)
+    this.#close = async () => {
+      const database = await this.#database
+      return callNative(() => params.sqlite.close(database))
+    }
   }
   get database(): Promise<NativeDBHandle> {
     return this.#database

@@ -1,4 +1,12 @@
-import type { NativeDBHandle, NativeSQLite, TxID, WritePriority } from '@hozon/adapter'
+import {
+  AdapterErrors,
+  fromNativeError,
+  type NativeDBHandle,
+  type NativePendingAdmission,
+  type NativeSQLite,
+  type TxID,
+  type WritePriority,
+} from '@hozon/adapter'
 import {
   type CompiledQuery,
   type DatabaseConnection,
@@ -15,6 +23,14 @@ import {
 } from 'kysely'
 
 import { serialize } from './serialize.js'
+
+export async function callNative<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call()
+  } catch (error) {
+    throw fromNativeError(error)
+  }
+}
 
 export type NativeDialectParams = {
   sqlite: NativeSQLite
@@ -66,17 +82,29 @@ export class NativeDriver implements Driver {
     let expired = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const database = await this.#params.database
-    const pending = this.#params.sqlite.beginWrite(database, {
-      timeoutMs,
-      priority: this.#params.priority ?? 'high',
-    })
-    const admission = pending.granted.then(async (grant) => {
-      if (expired) {
-        await this.#params.sqlite.abandon(await this.#params.database, grant.admissionID)
-        throw new Error('Native admission wait expired after grant')
-      }
-      return grant
-    })
+    let pending: NativePendingAdmission
+    try {
+      pending = this.#params.sqlite.beginWrite(database, {
+        timeoutMs,
+        priority: this.#params.priority ?? 'high',
+      })
+    } catch (error) {
+      throw fromNativeError(error)
+    }
+    const admission = pending.granted.then(
+      async (grant) => {
+        if (expired) {
+          await callNative(() => this.#params.sqlite.abandon(database, grant.admissionID))
+          throw AdapterErrors.create('ADMISSION_EXPIRED', {
+            message: 'Native admission wait expired after grant',
+          })
+        }
+        return grant
+      },
+      (error) => {
+        throw fromNativeError(error)
+      },
+    )
     try {
       const grant =
         timeoutMs === undefined
@@ -86,8 +114,14 @@ export class NativeDriver implements Driver {
               new Promise<never>((_resolve, reject) => {
                 timer = setTimeout(() => {
                   expired = true
-                  void this.#params.sqlite.abandon(database, pending.admissionID).catch(() => {})
-                  reject(new Error('Native admission wait expired'))
+                  void callNative(() => {
+                    return this.#params.sqlite.abandon(database, pending.admissionID)
+                  }).catch(() => {})
+                  reject(
+                    AdapterErrors.create('ADMISSION_EXPIRED', {
+                      message: 'Native admission wait expired',
+                    }),
+                  )
                 }, timeoutMs)
               }),
             ])
@@ -104,8 +138,9 @@ export class NativeDriver implements Driver {
       await this.#params.sqlite.commit(native.database, native.txID)
       native.txID = null
     } catch (error) {
-      native.commitFailure = { error }
-      throw error
+      const failure = fromNativeError(error)
+      native.commitFailure = { error: failure }
+      throw failure
     }
   }
   async rollbackTransaction(connection: DatabaseConnection): Promise<void> {
@@ -115,7 +150,7 @@ export class NativeDriver implements Driver {
       await this.#params.sqlite.rollback(native.database, native.txID)
       native.txID = null
     } catch (error) {
-      throw native.commitFailure ? native.commitFailure.error : error
+      throw native.commitFailure ? native.commitFailure.error : fromNativeError(error)
     }
   }
   async releaseConnection(connection: DatabaseConnection): Promise<void> {
@@ -187,13 +222,10 @@ export class NativeConnection implements DatabaseConnection {
   }
   async executeQuery<R>(compiled: CompiledQuery): Promise<QueryResult<R>> {
     const mode = queryMode(compiled)
-    const result = await this.#sqlite.execute(
-      this.database,
-      this.txID,
-      compiled.sql,
-      serialize([...compiled.parameters]),
-      mode,
-    )
+    const parameters = serialize([...compiled.parameters])
+    const result = await callNative(() => {
+      return this.#sqlite.execute(this.database, this.txID, compiled.sql, parameters, mode)
+    })
     const rows = result.rows.map(
       (values) =>
         Object.fromEntries(result.columns.map((column, index) => [column, values[index]])) as R,

@@ -9,9 +9,10 @@ use napi_derive::napi;
 #[cfg(feature = "addon")]
 fn boundary<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
-        Err(napi::Error::from_reason(
-            "HOZON_PANIC: SQLite boundary panicked",
-        ))
+        Err(napi::Error::from_reason(format!(
+            "{}: SQLite boundary panicked",
+            hozon_sqlite::PANIC_PREFIX
+        )))
     })
 }
 
