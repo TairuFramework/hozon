@@ -312,7 +312,7 @@ test('CTE names do not exempt physical write targets', async () => {
     .execute()
   expect(await db.selectFrom('items').selectAll().execute()).toEqual([{ id: 1, value: 'cte row' }])
   await db
-    .with('items', () => sql<{ id: number }>`(select 2 as id)`)
+    .with('items', () => sql<{ id: number; value: string }>`(select 2 as id, 'cte row' as value)`)
     .updateTable('items')
     .set({ value: 'updated' })
     .where('items.id', '=', 1)
@@ -386,7 +386,7 @@ test('correlated write qualifiers survive nested scopes while local CTE reads sh
   await db.insertInto('items').values({ id: 1, value: 'original' }).execute()
   await db.insertInto('a').values({ id: 3 }).execute()
   await db
-    .with('items', () => sql<{ id: number }>`(select 2 as id)`)
+    .with('items', () => sql<{ id: number; value: string }>`(select 2 as id, 'cte row' as value)`)
     .updateTable('items')
     .set((eb) => ({
       value: eb
@@ -396,7 +396,7 @@ test('correlated write qualifiers survive nested scopes while local CTE reads sh
     .execute()
   expect(await db.selectFrom('items').selectAll().execute()).toEqual([{ id: 1, value: '1' }])
   await db
-    .with('items', () => sql<{ id: number }>`(select 2 as id)`)
+    .with('items', () => sql<{ id: number; value: string }>`(select 2 as id, 'cte row' as value)`)
     .updateTable('items')
     .set((eb) => ({
       value: eb

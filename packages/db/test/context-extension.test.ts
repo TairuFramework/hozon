@@ -3,6 +3,7 @@ import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
 import { expect, test } from 'vitest'
 
 import {
+  type AnyStoreDefinition,
   type BaseStoreContext,
   type ContextFactory,
   HozonDB,
@@ -345,5 +346,9 @@ function checkContextTypes(adapter: Adapter, provider: StoreProvider) {
   }
   // @ts-expect-error Registration requires the extension consumed by the store.
   db.register(unavailable)
+  const stores: Array<AnyStoreDefinition<Extension>> = [definition, base]
+  for (const store of stores) db.register(store)
+  // @ts-expect-error A store list requires the extension consumed by each store.
+  stores.push(unavailable)
 }
 void checkContextTypes
