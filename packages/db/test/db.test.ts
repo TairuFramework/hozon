@@ -3,10 +3,12 @@ import type { Kysely } from 'kysely'
 import { describe, expect, test, vi } from 'vitest'
 
 import {
+  type AnyStoreDefinition,
   HozonDB,
   HozonDBClosedError,
   InvalidTablePrefixError,
   StoreAlreadyRegisteredError,
+  type StoreDefinition,
 } from '../src/index.js'
 
 describe('HozonDB', () => {
@@ -53,6 +55,63 @@ describe('HozonDB', () => {
     const store1 = await db.getStore<{ value: number }>('test')
     const store2 = await db.getStore<{ value: number }>('test')
     expect(store1).toBe(store2)
+    await db.close()
+  })
+
+  test('registers a list of stores with different tables', async () => {
+    type UserTables = { users: { id: string; version: number } }
+    type PostTables = { posts: { id: string; title: string } }
+    const users: StoreDefinition<UserTables, { list: () => Promise<Array<{ id: string }>> }> = {
+      name: 'users',
+      migrations: {
+        '0-init': {
+          async up(db) {
+            await db.schema
+              .createTable('users')
+              .addColumn('id', 'text', (col) => col.primaryKey())
+              .addColumn('version', 'integer')
+              .execute()
+          },
+        },
+      },
+      sync: { users: { key: ['id'], compare: ['version'] } },
+      createAPI: (db, _adapter, context) => ({
+        async list() {
+          await context.compareWrite('users', { id: 'a', version: 1 })
+          return await db.selectFrom('users').select('id').execute()
+        },
+      }),
+    }
+    const posts: StoreDefinition<PostTables, { list: () => Promise<Array<{ title: string }>> }> = {
+      name: 'posts',
+      migrations: {
+        '0-init': {
+          async up(db) {
+            await db.schema
+              .createTable('posts')
+              .addColumn('id', 'text', (col) => col.primaryKey())
+              .addColumn('title', 'text')
+              .execute()
+          },
+        },
+      },
+      createAPI: (db) => ({
+        async list() {
+          await db.insertInto('posts').values({ id: 'b', title: 'Hello' }).execute()
+          return await db.selectFrom('posts').select('title').execute()
+        },
+      }),
+    }
+    const stores: Array<AnyStoreDefinition> = [users, posts]
+    const db = new HozonDB({ adapter: new NodeSQLiteAdapter({ database: ':memory:' }) })
+    for (const store of stores) {
+      db.register(store)
+    }
+
+    const userStore = await db.getStore<{ list: () => Promise<unknown> }>('users')
+    const postStore = await db.getStore<{ list: () => Promise<unknown> }>('posts')
+    expect(await userStore.list()).toEqual([{ id: 'a' }])
+    expect(await postStore.list()).toEqual([{ title: 'Hello' }])
     await db.close()
   })
 
