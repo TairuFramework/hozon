@@ -181,6 +181,10 @@
   dir: packages/db
   intents:
     - concurrent-migration-introspection
+"@hozon/db@0.5.8":
+  dir: packages/db
+  intents:
+    - any-store-definition
 "@hozon/expo@0.1.0":
   dir: packages/expo
   intents:

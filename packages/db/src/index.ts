@@ -25,6 +25,7 @@ export {
   createBatchLoader,
 } from './batch-loader.js'
 export type {
+  AnyStoreDefinition,
   BaseStoreContext,
   ContextFactory,
   HozonDBParams,

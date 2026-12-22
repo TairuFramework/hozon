@@ -1,6 +1,6 @@
 # Database
 
-`@hozon/db` exports `HozonDB`, `HozonDBParams`, `MigrationContext`, `StoreDefinition`, `BaseStoreContext`, `StoreContext`, `ContextFactory`, `StoreProvider`, `TablePrefixPlugin`, and `TablePrefixOptions`. It also exports `HozonDBClosedError`, `InvalidTablePrefixError`, `KeyLockScopeError`, `SavepointOverlapError`, `SchemaVersionError`, `IN_LIST_CHUNK`, `chunk`, `withKeepSet`, and `withStoreTransaction`.
+`@hozon/db` exports `HozonDB`, `HozonDBParams`, `MigrationContext`, `StoreDefinition`, `AnyStoreDefinition`, `BaseStoreContext`, `StoreContext`, `ContextFactory`, `StoreProvider`, `TablePrefixPlugin`, and `TablePrefixOptions`. It also exports `HozonDBClosedError`, `InvalidTablePrefixError`, `KeyLockScopeError`, `SavepointOverlapError`, `SchemaVersionError`, `IN_LIST_CHUNK`, `chunk`, `withKeepSet`, and `withStoreTransaction`.
 
 It exports `CompareDefinition`, `compareText`, `withKeyLock`, and `withKeyLocks` for sync operations.
 
@@ -36,6 +36,12 @@ type StoreDefinition<Tables, API, Ext extends ContextExtension = {}> = {
   sync?: { [T in keyof Tables & string]?: CompareDefinition<Tables[T]> }
   createAPI: (db: Kysely<Tables>, adapter: Adapter, context: StoreContext<Ext>) => API
 }
+type AnyStoreDefinition<Ext extends ContextExtension = {}> = Omit<
+  StoreDefinition<Record<string, never>, unknown, Ext>,
+  'createAPI'
+> & {
+  createAPI: (db: never, adapter: Adapter, context: StoreContext<Ext>) => unknown
+}
 type StoreProvider<Stores extends Record<string, unknown> = Record<string, unknown>> = {
   readonly isTransactionBound: boolean
   readonly transactionRoot?: StoreProvider
@@ -59,6 +65,7 @@ class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider {
   get isTransactionBound(): boolean
   get transactionRoot(): StoreProvider | undefined
   register<Tables, API>(store: StoreDefinition<Tables, API, Ext>): void
+  register(store: AnyStoreDefinition<Ext>): void
   getStore<T>(name: string): Promise<T>
   hasStore(name: string): boolean
   onCommit(fn: () => void): void
@@ -133,6 +140,14 @@ const db = new HozonDB({ adapter: new NodeSQLiteAdapter({ database: 'app.sqlite'
 db.register(logStoreDefinition)
 const logs = await getLogStore(db)
 await db.close()
+```
+
+Use `AnyStoreDefinition` for a list of stores with different tables. `StoreDefinition<unknown, unknown>` does not accept them, because `Kysely<unknown>` is not assignable to `Kysely<Tables>`.
+Declare each store as a `StoreDefinition` with its own tables, because `createAPI` receives `db` as `never` in `AnyStoreDefinition`.
+
+```ts
+const stores: Array<AnyStoreDefinition> = [logStoreDefinition, telemetryStoreDefinition]
+for (const store of stores) db.register(store)
 ```
 
 ## Store context extensions

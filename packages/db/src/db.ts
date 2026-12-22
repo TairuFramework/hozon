@@ -76,6 +76,14 @@ export type StoreDefinition<Tables, API, Ext extends ContextExtension = {}> = {
   createAPI: (db: Kysely<Tables>, adapter: Adapter, context: StoreContext<Ext>) => API
 }
 
+// biome-ignore lint/complexity/noBannedTypes: The default adds no context fields.
+export type AnyStoreDefinition<Ext extends ContextExtension = {}> = Omit<
+  StoreDefinition<Record<string, never>, unknown, Ext>,
+  'createAPI'
+> & {
+  createAPI: (db: never, adapter: Adapter, context: StoreContext<Ext>) => unknown
+}
+
 export type StoreProvider<Stores extends Record<string, unknown> = Record<string, unknown>> = {
   readonly root?: StoreProvider
   readonly isTransactionBound: boolean
@@ -187,7 +195,9 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     return undefined
   }
 
-  register<Tables, API>(store: StoreDefinition<Tables, API, Ext>): void {
+  register<Tables, API>(store: StoreDefinition<Tables, API, Ext>): void
+  register(store: AnyStoreDefinition<Ext>): void
+  register(store: AnyStoreDefinition<Ext>): void {
     const existing = this.#stores.get(store.name)
     if (existing != null) {
       if (existing !== (store as unknown as StoredDefinition<Ext>)) {
