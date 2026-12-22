@@ -33,6 +33,7 @@
     "@hozon/db": "workspace:^",
     "@hozon/store-blob": "workspace:^",
     "@sozai/bytes": "catalog:",
+    "@sozai/error": "catalog:",
     "@sozai/runtime": "catalog:"
   },
   "devDependencies": {
