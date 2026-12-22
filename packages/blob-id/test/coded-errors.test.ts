@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
 
-import { InvalidBlobIDError } from '../src/index.js'
+import { BlobIDErrors, InvalidBlobIDError } from '../src/index.js'
 
 const cause = new Error('read failed')
+
+type ErrorCase = Record<string, unknown> & { reason: keyof typeof BlobIDErrors.definitions }
 
 test.each([
   {
@@ -14,7 +16,8 @@ test.each([
     code: 'HZ02',
     reason: 'BLOB_ID_INVALID',
   },
-])('$name', (row) => {
+] satisfies Array<ErrorCase>)('$name', (row) => {
+  expect(BlobIDErrors.is(row.error, row.reason)).toBe(true)
   expect(row.error.name).toBe(row.name)
   expect(row.error.message).toBe(row.message)
   expect(row.error.cause).toBe(row.cause)

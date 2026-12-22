@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
 
-import { InvalidCursorError } from '../src/index.js'
+import { InvalidCursorError, StoreBlobErrors } from '../src/index.js'
 
 const cause = new Error('read failed')
+
+type ErrorCase = Record<string, unknown> & { reason: keyof typeof StoreBlobErrors.definitions }
 
 test.each([
   {
@@ -14,7 +16,8 @@ test.each([
     code: 'HZ02',
     reason: 'CURSOR_INVALID',
   },
-])('$name', (row) => {
+] satisfies Array<ErrorCase>)('$name', (row) => {
+  expect(StoreBlobErrors.is(row.error, row.reason)).toBe(true)
   expect(row.error.name).toBe(row.name)
   expect(row.error.message).toBe(row.message)
   expect(row.error.cause).toBe(row.cause)

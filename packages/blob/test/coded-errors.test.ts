@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
 import {
+  BlobErrors,
   BlobIDMismatchError,
   BlobNotFoundError,
   BlobNotLocalError,
@@ -17,6 +18,8 @@ import {
 } from '../src/index.js'
 
 const cause = new Error('read failed')
+
+type ErrorCase = Record<string, unknown> & { reason: keyof typeof BlobErrors.definitions }
 
 test.each([
   {
@@ -138,7 +141,8 @@ test.each([
     code: 'HZ10',
     reason: 'BLOB_WRITE_ABORTED',
   },
-])('$name', (row) => {
+] satisfies Array<ErrorCase>)('$name', (row) => {
+  expect(BlobErrors.is(row.error, row.reason)).toBe(true)
   expect(row.error.name).toBe(row.name)
   expect(row.error.message).toBe(row.message)
   expect(row.error.cause).toBe(row.cause)
