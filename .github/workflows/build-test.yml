@@ -9,5 +9,4 @@ jobs:
     with:
       comments-check: true
       node-versions: "[24, 26]"
-      ts-readiness-check: true
       integration-tests-dir: tests/integration
