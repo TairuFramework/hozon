@@ -54,6 +54,16 @@ Electron applications can use `node:sqlite` in the main process. Mark `node:sqli
 
 `PostgresAdapter({ url, options?, closeTimeoutSeconds? })` accepts postgres.js options and a close deadline. Int8/bigint columns parse to JavaScript `Number` by default. Values above 2^53 may lose precision. Caller-provided type parsers take precedence. Boolean filter values remain native booleans for postgres.js.
 
+Lost connections are reported with `AdapterErrors` reasons, and `cause` holds the driver's error:
+
+- `CONNECTION_FAILED` (`HZ08`): the statement was not sent. This includes a refused connection, a connection timeout, a server with no free connections and a closed adapter.
+- `TRANSACTION_LOST` (`HZ08`): the connection was lost before `COMMIT` was sent, so nothing in the transaction was stored. A retry must run the whole transaction again.
+- `CONNECTION_LOST` (`HZ09`): the connection was lost during `COMMIT`, or during a statement outside a transaction. The outcome is unknown, also for reads.
+
+The adapter follows transactions started through Kysely or `HozonDB`. Statements in a transaction started with raw SQL count as outside a transaction.
+Raw SQL without parameters that contains `commit`, `end`, `abort`, `prepare` or `rollback` may end the transaction, so a connection lost during or after it is `CONNECTION_LOST`. `ROLLBACK TO` does not count.
+Other database errors, including failed authentication and a missing database, keep their SQLSTATE and are not changed.
+
 ## Expo SQLite
 
 `ExpoAdapter({ database, encryptionKey? })` opens an Expo SQLite database and enables foreign keys. `encryptionKey` is a raw 32-byte SQLCipher key. It requires `useSQLCipher: true` in the `expo-sqlite` config plugin. The adapter throws if SQLCipher is not linked or the key does not match the file. Booleans serialize as `1` or `0`; dates serialize as ISO strings.
