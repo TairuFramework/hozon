@@ -30,6 +30,10 @@
   dir: packages/adapter
   intents:
     - calling-thread-sqlite-reads
+"@hozon/adapter@0.3.5":
+  dir: packages/adapter
+  intents:
+    - coded-errors
 "@hozon/blob-backend@0.1.0":
   dir: packages/blob-backend
   intents:
@@ -58,6 +62,10 @@
   dir: packages/blob-id
   intents:
     - sozai-bytes-split
+"@hozon/blob-id@0.2.2":
+  dir: packages/blob-id
+  intents:
+    - coded-errors
 "@hozon/blob-node-fs@0.1.0":
   dir: packages/blob-node-fs
   intents:
@@ -99,6 +107,10 @@
   dir: packages/blob
   intents:
     - sozai-bytes-split
+"@hozon/blob@0.4.3":
+  dir: packages/blob
+  intents:
+    - coded-errors
 "@hozon/conformance@0.1.0":
   dir: packages/conformance
   intents:
@@ -229,6 +241,10 @@
   dir: packages/native
   intents:
     - calling-thread-sqlite-reads
+"@hozon/native@0.1.5":
+  dir: packages/native
+  intents:
+    - coded-errors
 "@hozon/node-sqlite@0.1.0":
   dir: packages/node-sqlite
   intents:
@@ -305,6 +321,10 @@
   dir: packages/store-blob
   intents:
     - sozai-split-republish
+"@hozon/store-blob@0.5.2":
+  dir: packages/store-blob
+  intents:
+    - coded-errors
 "@hozon/store-log@0.1.0":
   dir: packages/store-log
   intents:
