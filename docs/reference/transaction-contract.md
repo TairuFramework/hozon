@@ -35,6 +35,7 @@ Call `db.nativeTransaction(tx)` with the scoped provider to retrieve it synchron
 Every nested savepoint and derived provider shares the same ref object.
 Non-native adapters, root providers and providers unknown to that database return `null`.
 A captured ref does not extend transaction lifetime. Native calls reject settled refs with `HOZON_INVALID_TRANSACTION` after commit or rollback.
+`@hozon/native` preserves the message and assigns `HZ02` with reason `INVALID_TRANSACTION`.
 
 Hozon keeps these semantics in TypeScript:
 

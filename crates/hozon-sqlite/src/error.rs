@@ -60,3 +60,81 @@ impl From<std::io::Error> for Error {
         Self::IO(value)
     }
 }
+
+pub const PANIC_PREFIX: &str = "HOZON_PANIC";
+pub const ERROR_PREFIXES: &[&str] = &[
+    "HOZON_ADMISSION_EXPIRED",
+    "HOZON_ALREADY_OPEN",
+    "HOZON_CLOSED",
+    "HOZON_INVALID_INPUT",
+    "HOZON_INVALID_TRANSACTION",
+    "HOZON_IO",
+    "HOZON_JOB_ENDED_TRANSACTION",
+    "HOZON_JOB_PANIC",
+    PANIC_PREFIX,
+    "HOZON_SQLITE",
+    "HOZON_SYNC_READ_BUSY",
+    "HOZON_SYNC_READ_TRANSACTION",
+    "HOZON_WORKER_STOPPED",
+];
+
+impl Error {
+    pub fn prefix(&self) -> &'static str {
+        match self {
+            Self::SyncReadBusy => "HOZON_SYNC_READ_BUSY",
+            Self::SyncReadTransaction => "HOZON_SYNC_READ_TRANSACTION",
+            Self::Closed => "HOZON_CLOSED",
+            Self::JobPanic => "HOZON_JOB_PANIC",
+            Self::JobEndedTransaction => "HOZON_JOB_ENDED_TRANSACTION",
+            Self::InvalidTransaction => "HOZON_INVALID_TRANSACTION",
+            Self::InvalidInput(_) => "HOZON_INVALID_INPUT",
+            Self::AlreadyOpen => "HOZON_ALREADY_OPEN",
+            Self::AdmissionExpired { .. } => "HOZON_ADMISSION_EXPIRED",
+            Self::SQLite(_) => "HOZON_SQLITE",
+            Self::IO(_) => "HOZON_IO",
+            Self::WorkerStopped => "HOZON_WORKER_STOPPED",
+        }
+    }
+}
+
+#[test]
+fn native_error_prefixes() {
+    let cases = [
+        (Error::SyncReadBusy, "HOZON_SYNC_READ_BUSY"),
+        (Error::SyncReadTransaction, "HOZON_SYNC_READ_TRANSACTION"),
+        (Error::Closed, "HOZON_CLOSED"),
+        (Error::JobPanic, "HOZON_JOB_PANIC"),
+        (Error::JobEndedTransaction, "HOZON_JOB_ENDED_TRANSACTION"),
+        (Error::InvalidTransaction, "HOZON_INVALID_TRANSACTION"),
+        (Error::InvalidInput("bad".into()), "HOZON_INVALID_INPUT"),
+        (Error::AlreadyOpen, "HOZON_ALREADY_OPEN"),
+        (
+            Error::AdmissionExpired {
+                admission_id: 1,
+                caller_label: None,
+                holder_label: None,
+            },
+            "HOZON_ADMISSION_EXPIRED",
+        ),
+        (Error::IO(std::io::Error::other("io")), "HOZON_IO"),
+        (Error::WorkerStopped, "HOZON_WORKER_STOPPED"),
+        (Error::SQLite(rusqlite::Error::InvalidQuery), "HOZON_SQLITE"),
+    ];
+    let mut prefixes = vec![PANIC_PREFIX];
+    for (error, expected) in cases {
+        assert_eq!(error.prefix(), expected);
+        prefixes.push(error.prefix());
+    }
+    prefixes.sort_unstable();
+    assert_eq!(prefixes, ERROR_PREFIXES);
+    let json = include_str!("../error-prefixes.json");
+    let expected = ERROR_PREFIXES
+        .iter()
+        .map(|prefix| format!("{prefix:?}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        json.split_whitespace().collect::<String>(),
+        format!("[{expected}]")
+    );
+}

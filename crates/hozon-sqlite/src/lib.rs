@@ -11,7 +11,7 @@ mod value;
 
 pub use admission::{Admission, Clock, MonotonicClock, Stats, WritePriority};
 pub use completion::Callback;
-pub use error::{Error, Result};
+pub use error::{ERROR_PREFIXES, Error, PANIC_PREFIX, Result};
 pub use job::{TxConnection, TxJob};
 pub use registry::Registry;
 pub use rusqlite;

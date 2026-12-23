@@ -31,7 +31,8 @@
   "dependencies": {
     "@noble/hashes": "catalog:",
     "@sozai/bytes": "catalog:",
-    "@sozai/codec": "catalog:"
+    "@sozai/codec": "catalog:",
+    "@sozai/error": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

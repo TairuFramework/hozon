@@ -1,4 +1,4 @@
-use hozon_sqlite::{Mode, OpenOptions, Registry, Value};
+use hozon_sqlite::{Mode, OpenOptions, PANIC_PREFIX, Registry, Value};
 use napi::bindgen_prelude::{Function, JsObjectValue, Object, ToNapiValue, TypeName, Uint8Array};
 use napi::{Env, Error, JsDeferred, JsValue, Result, Unknown, ValueType};
 use napi_derive::napi;
@@ -27,21 +27,7 @@ fn id(value: &str) -> Result<u64> {
     value.parse().map_err(|_| invalid("invalid native handle"))
 }
 fn engine_error(error: hozon_sqlite::Error) -> Error {
-    let prefix = match &error {
-        hozon_sqlite::Error::SyncReadBusy => "HOZON_SYNC_READ_BUSY",
-        hozon_sqlite::Error::SyncReadTransaction => "HOZON_SYNC_READ_TRANSACTION",
-        hozon_sqlite::Error::Closed => "HOZON_CLOSED",
-        hozon_sqlite::Error::JobPanic => "HOZON_JOB_PANIC",
-        hozon_sqlite::Error::JobEndedTransaction => "HOZON_JOB_ENDED_TRANSACTION",
-        hozon_sqlite::Error::InvalidTransaction => "HOZON_INVALID_TRANSACTION",
-        hozon_sqlite::Error::InvalidInput(_) => "HOZON_INVALID_INPUT",
-        hozon_sqlite::Error::AlreadyOpen => "HOZON_ALREADY_OPEN",
-        hozon_sqlite::Error::AdmissionExpired { .. } => "HOZON_ADMISSION_EXPIRED",
-        hozon_sqlite::Error::SQLite(_) => "HOZON_SQLITE",
-        hozon_sqlite::Error::IO(_) => "HOZON_IO",
-        hozon_sqlite::Error::WorkerStopped => "HOZON_WORKER_STOPPED",
-    };
-    Error::from_reason(format!("{prefix}: {error}"))
+    Error::from_reason(format!("{}: {error}", error.prefix()))
 }
 #[napi(object)]
 pub struct NativeOpenOptions {
@@ -148,12 +134,12 @@ enum Submission<T> {
 fn submission<T>(
     is_begin: bool,
     promise: T,
-    reject: impl FnOnce(&'static str),
+    reject: impl FnOnce(String),
     dispatch: impl FnOnce(&mut Option<u64>),
 ) -> Submission<T> {
     let mut admission_id = None;
     if catch_unwind(AssertUnwindSafe(|| dispatch(&mut admission_id))).is_err() {
-        reject("HOZON_PANIC: engine submission panicked");
+        reject(format!("{PANIC_PREFIX}: engine submission panicked"));
     }
     if is_begin {
         Submission::Pending {
@@ -443,7 +429,7 @@ mod tests {
 
     #[test]
     fn begin_submission_panic_rejects_granted_with_hozon_panic() {
-        let (reject, promise) = mpsc::channel::<std::result::Result<(), &'static str>>();
+        let (reject, promise) = mpsc::channel::<std::result::Result<(), String>>();
         let result = submission(
             true,
             promise,

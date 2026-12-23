@@ -8,6 +8,7 @@ export type {
 } from '@hozon/store-blob'
 export { InvalidCursorError } from '@hozon/store-blob'
 
+export { BlobErrors } from './error-registry.js'
 export {
   BlobIDMismatchError,
   type BlobIDMismatchErrorParams,

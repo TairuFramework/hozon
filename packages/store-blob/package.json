@@ -30,7 +30,8 @@
   "dependencies": {
     "@hozon/adapter": "workspace:^",
     "@hozon/db": "workspace:^",
-    "@sozai/codec": "catalog:"
+    "@sozai/codec": "catalog:",
+    "@sozai/error": "catalog:"
   },
   "devDependencies": {
     "@hozon/node-sqlite": "workspace:^",

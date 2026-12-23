@@ -1,4 +1,5 @@
 export { BLOB_STORE, blobStoreDefinition, getBlobStore } from './definition.js'
+export { StoreBlobErrors } from './error-registry.js'
 export { InvalidCursorError } from './errors.js'
 export { BLOB_LOCK_TABLE, withBlobLocks } from './locks.js'
 export type {
