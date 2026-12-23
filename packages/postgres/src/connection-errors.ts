@@ -4,10 +4,10 @@ import postgres from 'postgres'
 const LOST_CODES = new Set(['CONNECTION_CLOSED', 'CONNECTION_DESTROYED'])
 
 const CONNECT_CODES = new Set([
+  ...LOST_CODES,
   'CONNECTION_ENDED',
   'CONNECT_TIMEOUT',
   'QUEUE_TIMEOUT',
-  '53300',
   'EADDRNOTAVAIL',
   'EAI_AGAIN',
   'ECONNABORTED',
@@ -24,7 +24,7 @@ const CONNECT_CODES = new Set([
   'ETIMEDOUT',
 ])
 
-const SESSION_END_SQLSTATE = /^(?:08|57P|25P03|25P04)/
+const CONNECT_SQLSTATE = /^(?:08|57P|53300)/
 
 type ErrorWithCode = Error & { code: string }
 
@@ -34,10 +34,7 @@ function hasCode(error: unknown): error is ErrorWithCode {
 
 function isConnectionLost(error: ErrorWithCode): boolean {
   if (error instanceof postgres.PostgresError) {
-    return (
-      (error.severity === 'FATAL' || error.severity === 'PANIC') &&
-      SESSION_END_SQLSTATE.test(error.code)
-    )
+    return error.severity === 'FATAL' || error.severity === 'PANIC'
   }
   if (error.code === 'QUERY_TIMEOUT') {
     return hasCode(error.cause) && error.cause.code === 'CANCEL_UNANSWERED'
@@ -45,12 +42,18 @@ function isConnectionLost(error: ErrorWithCode): boolean {
   return LOST_CODES.has(error.code)
 }
 
+function isConnectFailure(error: ErrorWithCode): boolean {
+  return error instanceof postgres.PostgresError
+    ? CONNECT_SQLSTATE.test(error.code)
+    : CONNECT_CODES.has(error.code)
+}
+
 function toCodedError(error: Error, reason: AdapterErrorReason): Error {
   return AdapterErrors.create(reason, { message: error.message, cause: error })
 }
 
 export function fromConnectError(error: unknown): unknown {
-  return hasCode(error) && (CONNECT_CODES.has(error.code) || isConnectionLost(error))
+  return hasCode(error) && isConnectFailure(error)
     ? toCodedError(error, 'CONNECTION_FAILED')
     : error
 }

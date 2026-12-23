@@ -1,31 +1,23 @@
-import {
-  type AbortableOperationOptions,
-  type CompiledQuery,
-  type ControlConnectionProvider,
-  type DatabaseConnection,
-  type Driver,
-  type QueryCompiler,
-  QueryNode,
-  type QueryResult,
-  type TransactionSettings,
+import { AdapterErrors } from '@hozon/adapter'
+import type {
+  AbortableOperationOptions,
+  CompiledQuery,
+  ControlConnectionProvider,
+  DatabaseConnection,
+  Driver,
+  QueryCompiler,
+  QueryResult,
+  TransactionSettings,
 } from 'kysely'
 
 import { fromConnectError, fromStatementError } from './connection-errors.js'
+import { getTransactionControl } from './transaction-control.js'
 
 type Transaction = { mayCommit: boolean }
 
-type TransactionControl = 'none' | 'rollback' | 'unknown'
-
-function transactionControl(query: CompiledQuery): TransactionControl {
-  if (QueryNode.is(query.query) || query.parameters.length > 0) return 'none'
-  if (/^\s*(?:abort|rollback)\s*;?\s*$/i.test(query.sql)) return 'rollback'
-  const text = query.sql.replace(/\brollback\s+to\b/gi, '')
-  return /\b(?:abort|commit|end|prepare|rollback)\b/i.test(text) ? 'unknown' : 'none'
-}
-
 class PostgresConnection implements DatabaseConnection {
   #connection: DatabaseConnection
-  #failure: unknown
+  #lastFailure: { error: unknown } | null = null
   #transaction: Transaction | null = null
 
   constructor(connection: DatabaseConnection) {
@@ -36,10 +28,6 @@ class PostgresConnection implements DatabaseConnection {
     return this.#connection
   }
 
-  get failure(): unknown {
-    return this.#failure
-  }
-
   async begin(run: () => Promise<void>): Promise<void> {
     const transaction = { mayCommit: false }
     this.#transaction = transaction
@@ -48,6 +36,17 @@ class PostgresConnection implements DatabaseConnection {
     } catch (error) {
       transaction.mayCommit = true
       this.#transaction = null
+      throw error
+    }
+  }
+
+  async rollback(run: () => Promise<void>): Promise<void> {
+    const previous = this.#lastFailure
+    try {
+      await run()
+    } catch (error) {
+      if (AdapterErrors.isDirect(error, 'TRANSACTION_LOST')) return
+      if (previous && AdapterErrors.isDirect(error, 'CONNECTION_LOST')) throw previous.error
       throw error
     }
   }
@@ -70,7 +69,9 @@ class PostgresConnection implements DatabaseConnection {
   ): Promise<QueryResult<R>> {
     const convert = this.#prepareSend(query)
     try {
-      return await this.#connection.executeQuery<R>(query, options)
+      const result = await this.#connection.executeQuery<R>(query, options)
+      this.#lastFailure = null
+      return result
     } catch (error) {
       throw convert(error)
     }
@@ -84,6 +85,7 @@ class PostgresConnection implements DatabaseConnection {
     const convert = this.#prepareSend(query)
     try {
       yield* this.#connection.streamQuery<R>(query, chunkSize, options)
+      this.#lastFailure = null
     } catch (error) {
       throw convert(error)
     }
@@ -91,18 +93,14 @@ class PostgresConnection implements DatabaseConnection {
 
   #prepareSend(query: CompiledQuery): (error: unknown) => unknown {
     const transaction = this.#transaction
-    const alreadyLost = this.#failure !== undefined
-    const control = transactionControl(query)
+    const control = getTransactionControl(query)
     if (control !== 'none') this.#transaction = null
     if (control === 'unknown' && transaction) transaction.mayCommit = true
 
     return (error) => {
       const undone = transaction !== null && !transaction.mayCommit
-      const failure = fromStatementError(
-        error,
-        undone ? 'TRANSACTION_LOST' : alreadyLost ? 'CONNECTION_FAILED' : 'CONNECTION_LOST',
-      )
-      if (failure !== error) this.#failure ??= failure
+      const failure = fromStatementError(error, undone ? 'TRANSACTION_LOST' : 'CONNECTION_LOST')
+      this.#lastFailure = { error: failure }
       return failure
     }
   }
@@ -148,11 +146,9 @@ export class PostgresDriver implements Driver {
   }
 
   async rollbackTransaction(connection: DatabaseConnection): Promise<void> {
-    try {
-      await this.#driver.rollbackTransaction(connection)
-    } catch (error) {
-      throw (connection as PostgresConnection).failure ?? error
-    }
+    await (connection as PostgresConnection).rollback(() => {
+      return this.#driver.rollbackTransaction(connection)
+    })
   }
 
   async savepoint(

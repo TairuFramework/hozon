@@ -58,10 +58,13 @@ Lost connections are reported with `AdapterErrors` reasons, and `cause` holds th
 
 - `CONNECTION_FAILED` (`HZ08`): the statement was not sent. This includes a refused connection, a connection timeout, a server with no free connections and a closed adapter.
 - `TRANSACTION_LOST` (`HZ08`): the connection was lost before `COMMIT` was sent, so nothing in the transaction was stored. A retry must run the whole transaction again.
-- `CONNECTION_LOST` (`HZ09`): the connection was lost during `COMMIT`, or during a statement outside a transaction. The outcome is unknown, also for reads.
+- `CONNECTION_LOST` (`HZ09`): the connection was lost during `COMMIT`, or during a statement outside a transaction. The outcome is unknown, also for reads and for statements that follow a lost one.
+
+Any `FATAL` or `PANIC` error from the server on an open session counts as a lost connection, whatever its SQLSTATE.
 
 The adapter follows transactions started through Kysely or `HozonDB`. Statements in a transaction started with raw SQL count as outside a transaction.
-Raw SQL without parameters that contains `commit`, `end`, `abort`, `prepare` or `rollback` may end the transaction, so a connection lost during or after it is `CONNECTION_LOST`. `ROLLBACK TO` does not count.
+Raw SQL without parameters that contains `commit`, `end`, `abort`, `prepare` or `rollback` may end the transaction, so a connection lost during or after it is `CONNECTION_LOST`. `ROLLBACK TO`, quoted identifiers and plain string literals do not count. SQL that also contains a comment, a backslash or a `$` is not read further and does count.
+A connection lost during a rollback before `COMMIT` was sent does not raise an error of its own, because the server undoes the transaction. The error that caused the rollback is reported.
 Other database errors, including failed authentication and a missing database, keep their SQLSTATE and are not changed.
 
 ## Expo SQLite

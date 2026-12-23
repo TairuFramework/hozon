@@ -19,9 +19,9 @@ A lost or refused connection is reported with an `HZ` code from `AdapterErrors` 
 
 | Reason | Code | Meaning |
 |---|---|---|
-| `CONNECTION_FAILED` | `HZ08` | The statement was not sent. There was no connection, or this one was already lost. |
+| `CONNECTION_FAILED` | `HZ08` | No connection could be opened, or the adapter is closed. The statement was not sent. |
 | `TRANSACTION_LOST` | `HZ08` | The connection was lost before `COMMIT` was sent, so the server rolls the transaction back. Run the whole transaction again. |
-| `CONNECTION_LOST` | `HZ09` | The connection was lost during `COMMIT`, or during a statement outside a transaction. It may have run. |
+| `CONNECTION_LOST` | `HZ09` | The connection was lost during `COMMIT`, or during a statement outside a transaction. It may have run. This is also the answer when the adapter cannot tell. |
 
 ```ts
 import { hasCategory } from '@sozai/error'
@@ -36,5 +36,7 @@ try {
 ```
 
 Other database errors, such as constraint violations and deadlocks, are not changed. Their `code` is the SQLSTATE.
+
+If the connection is lost during a rollback, the error that caused the rollback is reported. The server has undone the transaction.
 
 See the [driver reference](../../docs/reference/drivers.md).
