@@ -18,4 +18,14 @@ Root `withTransaction` calls inside an active caller transaction throw `Transact
 Use the supplied transaction provider, or a service view bound through `using(tx)`, inside the callback.
 Unrelated concurrent calls queue normally. Context becomes inactive when the callback settles, including after rollback.
 
+## Busy database
+
+SQLite reports a database that another connection is using as busy or locked. The adapter reports these errors with code `HZ08` and a reason from `AdapterErrors` in `@hozon/adapter`. The error from `node:sqlite`, with its `errcode`, is in `cause`.
+
+- `DATABASE_BUSY`: another connection holds a lock, and `busyTimeout` has passed.
+- `TRANSACTION_CONFLICT`: another connection wrote after this transaction started reading. SQLite does not wait in this case.
+
+The failed statement had no effect. Inside a transaction, run the whole transaction again.
+A `COMMIT` that is busy stores nothing. The transaction stays open until it is rolled back, which Kysely and `HozonDB` do for their own transactions.
+
 See the [driver reference](../../docs/reference/drivers.md).

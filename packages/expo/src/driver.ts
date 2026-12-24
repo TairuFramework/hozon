@@ -15,6 +15,7 @@ import {
   SqliteQueryCompiler,
 } from 'kysely'
 
+import { withExpoErrors } from './errors.js'
 import { serialize } from './serialize.js'
 
 export type ExpoDialectParams = {
@@ -113,11 +114,11 @@ class ExpoConnection implements DatabaseConnection {
 
     const readonly = query.kind === 'SelectQueryNode' || query.kind === 'RawNode'
     if (readonly || sql.includes(' returning ')) {
-      const rows = await this.#database.getAllAsync<R>(sql, bindValues)
+      const rows = await withExpoErrors(() => this.#database.getAllAsync<R>(sql, bindValues))
       return { rows }
     }
 
-    const result = await this.#database.runAsync(sql, bindValues)
+    const result = await withExpoErrors(() => this.#database.runAsync(sql, bindValues))
     return {
       numAffectedRows: BigInt(result.changes),
       insertId: BigInt(result.lastInsertRowId),
@@ -126,7 +127,7 @@ class ExpoConnection implements DatabaseConnection {
   }
 
   async directQuery<T>(query: string): Promise<Array<T>> {
-    return await this.#database.getAllAsync<T>(query, [])
+    return await withExpoErrors(() => this.#database.getAllAsync<T>(query, []))
   }
 
   streamQuery<R>(

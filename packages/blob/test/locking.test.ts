@@ -485,27 +485,31 @@ test.each(['stageChunk', 'completeFetch'] as const)(
   },
 )
 
-test('owned lock transactions retry a deadlock and caller transactions propagate it', async () => {
-  const { db, service } = await setup()
-  const deadlock = Object.assign(new Error('deadlock'), { code: '40P01' })
-  let attempts = 0
-  const value = await service.withLocks([id], async () => {
-    if (++attempts < 3) throw deadlock
-    return 'committed'
-  })
-  expect(value).toBe('committed')
-  expect(attempts).toBe(3)
-  attempts = 0
-  await expect(
-    db.withTransaction(async (tx) => {
-      await service.using(tx).withLocks([id], async () => {
-        attempts++
-        throw deadlock
-      })
-    }),
-  ).rejects.toBe(deadlock)
-  expect(attempts).toBe(1)
-})
+const driverDeadlock = Object.assign(new Error('deadlock'), { code: '40P01' })
+
+test.each([driverDeadlock, new Error('converted deadlock', { cause: driverDeadlock })])(
+  'owned lock transactions retry a deadlock and caller transactions propagate it: %s',
+  async (deadlock) => {
+    const { db, service } = await setup()
+    let attempts = 0
+    const value = await service.withLocks([id], async () => {
+      if (++attempts < 3) throw deadlock
+      return 'committed'
+    })
+    expect(value).toBe('committed')
+    expect(attempts).toBe(3)
+    attempts = 0
+    await expect(
+      db.withTransaction(async (tx) => {
+        await service.using(tx).withLocks([id], async () => {
+          attempts++
+          throw deadlock
+        })
+      }),
+    ).rejects.toBe(deadlock)
+    expect(attempts).toBe(1)
+  },
+)
 
 test('a database deadlock before publication retries while a journal drain runs', async () => {
   const { db, service, backend } = await setup()

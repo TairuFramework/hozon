@@ -63,8 +63,9 @@ Lost connections are reported with `AdapterErrors` reasons, and `cause` holds th
 Any `FATAL` or `PANIC` error from the server on an open session counts as a lost connection, whatever its SQLSTATE.
 
 The adapter follows transactions started through Kysely or `HozonDB`. Statements in a transaction started with raw SQL count as outside a transaction.
-Raw SQL without parameters that contains `commit`, `end`, `abort`, `prepare` or `rollback` may end the transaction, so a connection lost during or after it is `CONNECTION_LOST`. `ROLLBACK TO`, quoted identifiers and plain string literals do not count. SQL that also contains a comment, a backslash or a `$` is not read further and does count.
+Raw SQL without parameters that uses `commit`, `end`, `abort`, `prepare` or `rollback` may end the transaction, so a connection lost during or after it is `CONNECTION_LOST`. These words count only at the start of a statement. `ROLLBACK TO`, quoted identifiers and plain string literals do not count. If the SQL also contains a comment, a backslash or a `$`, the words count anywhere.
 A connection lost during a rollback before `COMMIT` was sent does not raise an error of its own, because the server undoes the transaction. The error that caused the rollback is reported.
+`DATABASE_BUSY` (SQLSTATE `55P03`) and `TRANSACTION_CONFLICT` (`40001`, `40P01`) are described in [busy databases](#busy-databases-and-conflicts). Outside a transaction, they are used only for a `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `VALUES`, `TABLE` or `WITH` statement and for `COMMIT`. A `DO` block, a `CALL` or a schema change can store a part of its work, so its error is not changed.
 Other database errors, including failed authentication and a missing database, keep their SQLSTATE and are not changed.
 
 ## Expo SQLite
@@ -78,6 +79,26 @@ Hermes cannot compile Kysely's `FileMigrationProvider` because its dynamic impor
 `SQLocalAdapter({ database })` requires browser cross-origin isolation headers (`COOP` and `COEP`) and OPFS. Verify `sqlocal.getDatabaseInfo().storageType` is `opfs` when persistence matters. Playwright WebKit 26.6 on macOS reports `memory`, so its web end-to-end job fails and is configured as continue-on-error. Driver destruction routes through idempotent `close()`.
 
 See also [adapter](adapter.md) and [database](db.md).
+
+## Busy databases and conflicts
+
+These temporary errors have code `HZ08` and a reason from `AdapterErrors`. The driver's error is in `cause`.
+
+| Reason | SQLite result codes | SQLSTATE |
+|---|---|---|
+| `DATABASE_BUSY` | `SQLITE_BUSY` (5), `SQLITE_LOCKED` (6) and their extended codes, except 517 | `55P03` |
+| `TRANSACTION_CONFLICT` | `SQLITE_BUSY_SNAPSHOT` (517) | `40001`, `40P01` |
+
+Node SQLite, the native driver, Expo SQLite and PostgreSQL report them. SQLocal does not convert errors.
+
+- The failed statement had no effect. Earlier statements of the same transaction are undone only when the transaction is rolled back.
+- Run the whole transaction again, not only the statement. After a conflict, the same statement fails again in the same transaction.
+- A caller that catches the error inside the transaction and then commits stores the other statements. PostgreSQL allows this only after a rollback to a savepoint.
+- A SQLite `COMMIT` that is busy stores nothing and leaves the transaction open. The same `COMMIT` can run again, or the transaction can be rolled back. Kysely and `HozonDB` roll it back.
+- A PostgreSQL `COMMIT` that fails with one of these errors has undone the transaction.
+
+The native driver takes these reasons from the prefixes `HOZON_DATABASE_BUSY` and `HOZON_TRANSACTION_CONFLICT`. A native binary built from an older crate still reports `SQLITE_FAILED`.
+Expo SQLite usually reports only the primary result code, so a conflict is then `DATABASE_BUSY`.
 
 ## Full-text search availability
 

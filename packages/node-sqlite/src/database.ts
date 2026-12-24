@@ -1,6 +1,8 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import { LRUCache } from '@sozai/cache'
 
+import { withSQLiteErrors } from './errors.js'
+
 const STATEMENT_CACHE_SIZE = 256
 
 type WrappedStatement = {
@@ -31,6 +33,18 @@ function toMetadataValue(value: number | bigint): number | bigint {
     : value
 }
 
+function* iterateRows(rows: IterableIterator<unknown>): IterableIterator<unknown> {
+  try {
+    while (true) {
+      const result = withSQLiteErrors(() => rows.next())
+      if (result.done) return
+      yield result.value
+    }
+  } finally {
+    rows.return?.()
+  }
+}
+
 export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
   let closed = false
   const statements = new LRUCache<string, StatementSync>({ maxEntries: STATEMENT_CACHE_SIZE })
@@ -56,19 +70,23 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
     prepare(sql: string): WrappedStatement {
       return {
         get reader(): boolean {
-          return getStatement(sql).columns().length > 0
+          return withSQLiteErrors(() => getStatement(sql).columns().length > 0)
         },
         all(parameters: ReadonlyArray<unknown>): Array<unknown> {
-          return getStatement(sql).all(...(bindParameters(parameters) as Array<never>))
+          return withSQLiteErrors(() => {
+            return getStatement(sql).all(...(bindParameters(parameters) as Array<never>))
+          })
         },
         run(parameters: ReadonlyArray<unknown>): {
           changes: number | bigint
           lastInsertRowid: number | bigint
         } {
-          const statement = getStatement(sql)
+          const statement = withSQLiteErrors(() => getStatement(sql))
           statement.setReadBigInts(true)
           try {
-            const result = statement.run(...(bindParameters(parameters) as Array<never>))
+            const result = withSQLiteErrors(() => {
+              return statement.run(...(bindParameters(parameters) as Array<never>))
+            })
             return {
               changes: toMetadataValue(result.changes),
               lastInsertRowid: toMetadataValue(result.lastInsertRowid),
@@ -78,10 +96,15 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
           }
         },
         iterate(parameters: ReadonlyArray<unknown>): IterableIterator<unknown> {
-          const statement = database.prepare(sql)
-          return statement.iterate(
-            ...(bindParameters(parameters) as Array<never>),
-          ) as IterableIterator<unknown>
+          return iterateRows(
+            withSQLiteErrors(() => {
+              return database
+                .prepare(sql)
+                .iterate(
+                  ...(bindParameters(parameters) as Array<never>),
+                ) as IterableIterator<unknown>
+            }),
+          )
         },
       }
     },

@@ -26,6 +26,12 @@ const CONNECT_CODES = new Set([
 
 const CONNECT_SQLSTATE = /^(?:08|57P|53300)/
 
+const BUSY_REASONS = new Map<string, AdapterErrorReason>([
+  ['40001', 'TRANSACTION_CONFLICT'],
+  ['40P01', 'TRANSACTION_CONFLICT'],
+  ['55P03', 'DATABASE_BUSY'],
+])
+
 type ErrorWithCode = Error & { code: string }
 
 function hasCode(error: unknown): error is ErrorWithCode {
@@ -58,6 +64,16 @@ export function fromConnectError(error: unknown): unknown {
     : error
 }
 
-export function fromStatementError(error: unknown, reason: AdapterErrorReason): unknown {
-  return hasCode(error) && isConnectionLost(error) ? toCodedError(error, reason) : error
+export type StatementContext = {
+  transactionUndone: boolean
+  statementUndone: boolean
+}
+
+export function fromStatementError(error: unknown, context: StatementContext): unknown {
+  if (!hasCode(error)) return error
+  if (isConnectionLost(error)) {
+    return toCodedError(error, context.transactionUndone ? 'TRANSACTION_LOST' : 'CONNECTION_LOST')
+  }
+  const reason = error instanceof postgres.PostgresError ? BUSY_REASONS.get(error.code) : undefined
+  return reason !== undefined && context.statementUndone ? toCodedError(error, reason) : error
 }

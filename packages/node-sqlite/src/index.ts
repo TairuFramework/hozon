@@ -5,6 +5,7 @@ import { SqliteDialect } from 'kysely'
 
 import type { WrappedDatabase } from './database.js'
 import { wrapDatabase } from './database.js'
+import { withSQLiteErrors } from './errors.js'
 import { createTransactionContext } from './transaction-context.js'
 
 export type SQLitePragmas = {
@@ -69,7 +70,7 @@ export class NodeSQLiteAdapter extends AbstractSQLiteAdapter<{
     }
 
     const journalMode = this.#pragmas.journalMode ?? 'wal'
-    this.#database.exec(`PRAGMA journal_mode = ${journalMode}`)
+    withSQLiteErrors(() => this.#database.exec(`PRAGMA journal_mode = ${journalMode}`))
   }
 
   async close(): Promise<void> {

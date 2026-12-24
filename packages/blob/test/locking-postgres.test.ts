@@ -140,7 +140,12 @@ describe.skipIf(process.env.HOZON_BLOB_POSTGRES !== '1')('Postgres blob locking'
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(
       results.filter((result) => result.status === 'rejected').map((result) => result.reason),
-    ).toEqual([expect.objectContaining({ code: '40P01' })])
+    ).toEqual([
+      expect.objectContaining({
+        code: 'HZ08',
+        cause: expect.objectContaining({ code: '40P01' }),
+      }),
+    ])
     expect([rowCallerRuns, blobCallerRuns]).toEqual([1, 1])
   }, 15_000)
 

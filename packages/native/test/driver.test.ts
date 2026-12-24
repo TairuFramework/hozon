@@ -1,4 +1,9 @@
-import type { NativeSQLite } from '@hozon/adapter'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { AdapterErrors, type NativeSQLite } from '@hozon/adapter'
 import { Kysely, sql } from 'kysely'
 import { expect, test } from 'vitest'
 
@@ -206,3 +211,65 @@ test.each([true, false])(
     }
   },
 )
+
+async function holdWriteLock(file: string): Promise<() => Promise<void>> {
+  const script = `
+    const { DatabaseSync } = require('node:sqlite')
+    const database = new DatabaseSync(process.argv[1])
+    database.exec('begin immediate')
+    process.stdout.write('held')
+    process.stdin.resume()
+    process.stdin.on('end', () => database.close())
+  `
+  const child = spawn(process.execPath, ['-e', script, file], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  })
+  await once(child.stdout, 'data')
+  return async () => {
+    const exited = once(child, 'exit')
+    child.stdin.end()
+    await exited
+  }
+}
+
+test('a write lock held by another process is busy and nothing is stored', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hozon-native-busy-'))
+  const file = join(directory, 'items.db')
+  const adapter = new NativeAdapter({ sqlite, database: file, busyTimeoutMs: 20 })
+  const db = new Kysely<{ items: { id: number } }>({ dialect: adapter.dialect })
+  try {
+    await sql`create table items (id integer primary key)`.execute(db)
+    const single = () => db.insertInto('items').values({ id: 1 }).execute()
+    const transaction = () => {
+      return db.transaction().execute((trx) => {
+        return trx.insertInto('items').values({ id: 2 }).execute()
+      })
+    }
+    const release = await holdWriteLock(file)
+    try {
+      for (const run of [single, transaction]) {
+        const error = await run().then(
+          () => expect.fail('Expected a rejection'),
+          (cause: unknown) => cause,
+        )
+        expect(AdapterErrors.isDirect(error, 'DATABASE_BUSY')).toBe(true)
+        expect(error).toMatchObject({
+          code: 'HZ08',
+          message: 'HOZON_DATABASE_BUSY: SQLite: database is locked',
+          cause: { message: 'HOZON_DATABASE_BUSY: SQLite: database is locked' },
+        })
+      }
+    } finally {
+      await release()
+    }
+    expect(await db.selectFrom('items').selectAll().execute()).toEqual([])
+    await single()
+    await transaction()
+    expect(await db.selectFrom('items').selectAll().execute()).toEqual([{ id: 1 }, { id: 2 }])
+    const duplicate = await single().catch((cause: unknown) => cause)
+    expect(AdapterErrors.isDirect(duplicate, 'SQLITE_FAILED')).toBe(true)
+  } finally {
+    await db.destroy()
+    await rm(directory, { recursive: true, force: true })
+  }
+})

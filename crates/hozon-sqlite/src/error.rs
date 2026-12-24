@@ -61,11 +61,24 @@ impl From<std::io::Error> for Error {
     }
 }
 
+const SQLITE_BUSY: i32 = 5;
+const SQLITE_LOCKED: i32 = 6;
+const SQLITE_BUSY_SNAPSHOT: i32 = 517;
+
+fn sqlite_prefix(error: &rusqlite::Error) -> &'static str {
+    match error.sqlite_extended_error_code() {
+        Some(SQLITE_BUSY_SNAPSHOT) => "HOZON_TRANSACTION_CONFLICT",
+        Some(code) if matches!(code & 0xff, SQLITE_BUSY | SQLITE_LOCKED) => "HOZON_DATABASE_BUSY",
+        _ => "HOZON_SQLITE",
+    }
+}
+
 pub const PANIC_PREFIX: &str = "HOZON_PANIC";
 pub const ERROR_PREFIXES: &[&str] = &[
     "HOZON_ADMISSION_EXPIRED",
     "HOZON_ALREADY_OPEN",
     "HOZON_CLOSED",
+    "HOZON_DATABASE_BUSY",
     "HOZON_INVALID_INPUT",
     "HOZON_INVALID_TRANSACTION",
     "HOZON_IO",
@@ -75,6 +88,7 @@ pub const ERROR_PREFIXES: &[&str] = &[
     "HOZON_SQLITE",
     "HOZON_SYNC_READ_BUSY",
     "HOZON_SYNC_READ_TRANSACTION",
+    "HOZON_TRANSACTION_CONFLICT",
     "HOZON_WORKER_STOPPED",
 ];
 
@@ -90,10 +104,29 @@ impl Error {
             Self::InvalidInput(_) => "HOZON_INVALID_INPUT",
             Self::AlreadyOpen => "HOZON_ALREADY_OPEN",
             Self::AdmissionExpired { .. } => "HOZON_ADMISSION_EXPIRED",
-            Self::SQLite(_) => "HOZON_SQLITE",
+            Self::SQLite(error) => sqlite_prefix(error),
             Self::IO(_) => "HOZON_IO",
             Self::WorkerStopped => "HOZON_WORKER_STOPPED",
         }
+    }
+}
+
+#[cfg(test)]
+fn sqlite_failure(code: i32) -> Error {
+    Error::SQLite(rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error::new(code),
+        None,
+    ))
+}
+
+#[test]
+fn sqlite_result_codes_choose_the_prefix() {
+    for code in [5, 261, 773, 6, 262] {
+        assert_eq!(sqlite_failure(code).prefix(), "HOZON_DATABASE_BUSY");
+    }
+    assert_eq!(sqlite_failure(517).prefix(), "HOZON_TRANSACTION_CONFLICT");
+    for code in [1, 8, 10, 19, 2067] {
+        assert_eq!(sqlite_failure(code).prefix(), "HOZON_SQLITE");
     }
 }
 
@@ -119,6 +152,8 @@ fn native_error_prefixes() {
         (Error::IO(std::io::Error::other("io")), "HOZON_IO"),
         (Error::WorkerStopped, "HOZON_WORKER_STOPPED"),
         (Error::SQLite(rusqlite::Error::InvalidQuery), "HOZON_SQLITE"),
+        (sqlite_failure(5), "HOZON_DATABASE_BUSY"),
+        (sqlite_failure(517), "HOZON_TRANSACTION_CONFLICT"),
     ];
     let mut prefixes = vec![PANIC_PREFIX];
     for (error, expected) in cases {

@@ -14,6 +14,7 @@ export type {
 export { fromNativeError, NATIVE_ERROR_REASONS } from './nativeErrors.js'
 export { AbstractPostgresAdapter, type PostgresTypes } from './postgres.js'
 export { AbstractSQLiteAdapter, type SQLiteTypes } from './sqlite.js'
+export { fromSQLiteError } from './sqliteErrors.js'
 export type {
   AbstractAdapter,
   Adapter,

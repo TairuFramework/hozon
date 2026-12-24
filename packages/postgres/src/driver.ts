@@ -11,7 +11,7 @@ import type {
 } from 'kysely'
 
 import { fromConnectError, fromStatementError } from './connection-errors.js'
-import { getTransactionControl } from './transaction-control.js'
+import { getTransactionControl, isUndoneByError } from './transaction-control.js'
 
 type Transaction = { mayCommit: boolean }
 
@@ -98,8 +98,13 @@ class PostgresConnection implements DatabaseConnection {
     if (control === 'unknown' && transaction) transaction.mayCommit = true
 
     return (error) => {
-      const undone = transaction !== null && !transaction.mayCommit
-      const failure = fromStatementError(error, undone ? 'TRANSACTION_LOST' : 'CONNECTION_LOST')
+      const failure = fromStatementError(error, {
+        transactionUndone: transaction !== null && !transaction.mayCommit,
+        statementUndone: isUndoneByError(query.sql, {
+          control,
+          inTransaction: transaction !== null,
+        }),
+      })
       this.#lastFailure = { error: failure }
       return failure
     }

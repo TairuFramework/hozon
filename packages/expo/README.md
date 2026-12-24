@@ -47,4 +47,9 @@ module.exports = withHozonMetroConfig(getDefaultConfig(__dirname))
 
 Any existing `config.resolver.resolveRequest` is kept and called for every other request.
 
+## Busy database
+
+Busy and locked errors have code `HZ08` and reason `DATABASE_BUSY` or `TRANSACTION_CONFLICT` from `AdapterErrors` in `@hozon/adapter`. The Expo error is in `cause`. The failed statement had no effect. Inside a transaction, run the whole transaction again.
+Expo SQLite usually reports only the primary result code, so a conflict is then `DATABASE_BUSY`.
+
 See the [driver reference](../../docs/reference/drivers.md) for serialization and platform details.
