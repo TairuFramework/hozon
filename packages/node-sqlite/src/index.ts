@@ -1,10 +1,11 @@
 import { DatabaseSync } from 'node:sqlite'
 import { AbstractSQLiteAdapter, type TransactionContext } from '@hozon/adapter'
 import type { Dialect } from 'kysely'
-import { SqliteDialect } from 'kysely'
 
 import type { WrappedDatabase } from './database.js'
 import { wrapDatabase } from './database.js'
+import { NodeSQLiteDialect } from './driver.js'
+import { withSQLiteErrors } from './errors.js'
 import { createTransactionContext } from './transaction-context.js'
 
 export type SQLitePragmas = {
@@ -43,7 +44,7 @@ export class NodeSQLiteAdapter extends AbstractSQLiteAdapter<{
         `PRAGMA foreign_keys = ${this.#pragmas.foreignKeys === false ? 'OFF' : 'ON'}`,
       )
       this.#wrappedDatabase = wrapDatabase(this.#database)
-      this.#dialect = new SqliteDialect({ database: this.#wrappedDatabase })
+      this.#dialect = new NodeSQLiteDialect(this.#wrappedDatabase)
     } catch (error) {
       this.#database.close()
       this.#closed = true
@@ -69,7 +70,7 @@ export class NodeSQLiteAdapter extends AbstractSQLiteAdapter<{
     }
 
     const journalMode = this.#pragmas.journalMode ?? 'wal'
-    this.#database.exec(`PRAGMA journal_mode = ${journalMode}`)
+    withSQLiteErrors(() => this.#database.exec(`PRAGMA journal_mode = ${journalMode}`))
   }
 
   async close(): Promise<void> {

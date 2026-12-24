@@ -16,7 +16,7 @@ function createDatabase(cipherVersion: string | null) {
     return cipherVersion == null ? null : { cipher_version: cipherVersion }
   })
   const database = { execSync, getFirstSync } as unknown as SQLiteDatabase
-  return { database, execSync, statements }
+  return { database, execSync, getFirstSync, statements }
 }
 
 describe('keyPragma', () => {
@@ -50,9 +50,10 @@ describe('applyEncryptionKey', () => {
   })
 
   test('propagates the error from a wrong key', () => {
-    const { database, execSync } = createDatabase('4.6.1 community')
-    execSync.mockImplementation((source: string) => {
+    const { database, getFirstSync } = createDatabase('4.6.1 community')
+    getFirstSync.mockImplementation((source: string) => {
       if (source.startsWith('SELECT')) throw new Error('file is not a database')
+      return { cipher_version: '4.6.1 community' }
     })
     expect(() => applyEncryptionKey(database, KEY)).toThrow('file is not a database')
   })

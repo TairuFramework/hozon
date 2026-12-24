@@ -15,7 +15,9 @@ import {
   SqliteQueryCompiler,
 } from 'kysely'
 
+import { fromExpoError } from './errors.js'
 import { serialize } from './serialize.js'
+import { mayEndTransaction } from './transaction-control.js'
 
 export type ExpoDialectParams = {
   database: SQLiteDatabase
@@ -76,14 +78,20 @@ export class ExpoDriver implements Driver {
 
   async beginTransaction(connection: DatabaseConnection): Promise<void> {
     await (connection as ExpoConnection).directQuery('begin transaction')
+    ;(connection as ExpoConnection).startTransactionScope()
   }
 
   async commitTransaction(connection: DatabaseConnection): Promise<void> {
     await (connection as ExpoConnection).directQuery('commit')
+    ;(connection as ExpoConnection).endTransactionScope()
   }
 
   async rollbackTransaction(connection: DatabaseConnection): Promise<void> {
-    await (connection as ExpoConnection).directQuery('rollback')
+    try {
+      await (connection as ExpoConnection).directQuery('rollback')
+    } finally {
+      ;(connection as ExpoConnection).endTransactionScope()
+    }
   }
 
   async releaseConnection(): Promise<void> {
@@ -102,9 +110,38 @@ export class ExpoDriver implements Driver {
 
 class ExpoConnection implements DatabaseConnection {
   #database: SQLiteDatabase
+  #scope: { ended: boolean } | null = null
 
   constructor(database: SQLiteDatabase) {
     this.#database = database
+  }
+
+  startTransactionScope(): void {
+    this.#scope = { ended: false }
+  }
+
+  endTransactionScope(): void {
+    this.#scope = null
+  }
+
+  async #guard<T>(sql: string, run: () => Promise<T>): Promise<T> {
+    const scope = this.#scope
+    try {
+      const result = await run()
+      if (scope && mayEndTransaction(sql)) scope.ended = true
+      return result
+    } catch (error) {
+      if (scope && !scope.ended && !(await this.#isInTransaction())) scope.ended = true
+      throw scope?.ended ? error : fromExpoError(error)
+    }
+  }
+
+  async #isInTransaction(): Promise<boolean> {
+    try {
+      return await this.#database.isInTransactionAsync()
+    } catch {
+      return false
+    }
   }
 
   async executeQuery<R>(compiledQuery: CompiledQuery): Promise<QueryResult<R>> {
@@ -113,11 +150,11 @@ class ExpoConnection implements DatabaseConnection {
 
     const readonly = query.kind === 'SelectQueryNode' || query.kind === 'RawNode'
     if (readonly || sql.includes(' returning ')) {
-      const rows = await this.#database.getAllAsync<R>(sql, bindValues)
+      const rows = await this.#guard(sql, () => this.#database.getAllAsync<R>(sql, bindValues))
       return { rows }
     }
 
-    const result = await this.#database.runAsync(sql, bindValues)
+    const result = await this.#guard(sql, () => this.#database.runAsync(sql, bindValues))
     return {
       numAffectedRows: BigInt(result.changes),
       insertId: BigInt(result.lastInsertRowId),
@@ -126,7 +163,7 @@ class ExpoConnection implements DatabaseConnection {
   }
 
   async directQuery<T>(query: string): Promise<Array<T>> {
-    return await this.#database.getAllAsync<T>(query, [])
+    return await this.#guard(query, () => this.#database.getAllAsync<T>(query, []))
   }
 
   streamQuery<R>(

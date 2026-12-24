@@ -1,3 +1,4 @@
+import { AdapterErrors } from '@hozon/adapter'
 import type { StoreProvider } from '@hozon/db'
 import { withBlobLocks } from '@hozon/store-blob'
 
@@ -30,5 +31,7 @@ export async function lockBlobs<R>(
 }
 
 function isDeadlock(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === '40P01'
+  if (!(error instanceof Error)) return false
+  const source = AdapterErrors.isDirect(error, 'TRANSACTION_CONFLICT') ? error.cause : error
+  return source instanceof Error && 'code' in source && source.code === '40P01'
 }

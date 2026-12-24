@@ -1,3 +1,4 @@
+import { AdapterErrors } from '@hozon/adapter'
 import { blake3Codec } from '@hozon/blob-id'
 import { blobStoreDefinition, getBlobStore, withBlobLocks } from '@hozon/store-blob'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -485,26 +486,58 @@ test.each(['stageChunk', 'completeFetch'] as const)(
   },
 )
 
-test('owned lock transactions retry a deadlock and caller transactions propagate it', async () => {
-  const { db, service } = await setup()
-  const deadlock = Object.assign(new Error('deadlock'), { code: '40P01' })
-  let attempts = 0
-  const value = await service.withLocks([id], async () => {
-    if (++attempts < 3) throw deadlock
-    return 'committed'
+const driverDeadlock = Object.assign(new Error('deadlock'), { code: '40P01' })
+
+test.each([
+  driverDeadlock,
+  AdapterErrors.create('TRANSACTION_CONFLICT', { message: 'deadlock', cause: driverDeadlock }),
+])(
+  'owned lock transactions retry a deadlock and caller transactions propagate it: %s',
+  async (deadlock) => {
+    const { db, service } = await setup()
+    let attempts = 0
+    const value = await service.withLocks([id], async () => {
+      if (++attempts < 3) throw deadlock
+      return 'committed'
+    })
+    expect(value).toBe('committed')
+    expect(attempts).toBe(3)
+    attempts = 0
+    await expect(
+      db.withTransaction(async (tx) => {
+        await service.using(tx).withLocks([id], async () => {
+          attempts++
+          throw deadlock
+        })
+      }),
+    ).rejects.toBe(deadlock)
+    expect(attempts).toBe(1)
+  },
+)
+
+test('owned lock transactions do not retry an error that only mentions a deadlock', async () => {
+  const { service } = await setup()
+  const cyclic = new Error('cyclic')
+  cyclic.cause = cyclic
+  const conflict = AdapterErrors.create('TRANSACTION_CONFLICT', {
+    message: 'deadlock',
+    cause: driverDeadlock,
   })
-  expect(value).toBe('committed')
-  expect(attempts).toBe(3)
-  attempts = 0
-  await expect(
-    db.withTransaction(async (tx) => {
-      await service.using(tx).withLocks([id], async () => {
-        attempts++
-        throw deadlock
-      })
-    }),
-  ).rejects.toBe(deadlock)
-  expect(attempts).toBe(1)
+  for (const failure of [
+    new Error('another failure', { cause: driverDeadlock }),
+    new Error('another failure', { cause: conflict }),
+    AdapterErrors.create('DATABASE_BUSY', { message: 'busy', cause: driverDeadlock }),
+    AdapterErrors.create('TRANSACTION_CONFLICT', { message: 'conflict', cause: conflict }),
+    cyclic,
+  ]) {
+    let attempts = 0
+    const run = service.withLocks([id], async () => {
+      if (++attempts > 1) return
+      throw failure
+    })
+    await expect(run).rejects.toBe(failure)
+    expect(attempts).toBe(1)
+  }
 })
 
 test('a database deadlock before publication retries while a journal drain runs', async () => {

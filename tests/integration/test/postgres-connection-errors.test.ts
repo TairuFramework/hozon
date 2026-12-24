@@ -221,6 +221,21 @@ describe.skipIf(postgresURL == null)('postgres connection errors', () => {
     return open(proxy.url, { transform: { row: { from } } })
   }
 
+  test('a new transaction started with raw SQL does not hide an earlier COMMIT', async () => {
+    const db = open(proxy.url)
+    const error = await rejection(
+      db.transaction().execute(async (trx) => {
+        await sql`insert into connection_items values (1)`.execute(trx)
+        await sql`commit`.execute(trx)
+        await sql`begin`.execute(trx)
+        proxy.cut({ statement: 'values (2)', when: 'after-reply' })
+        await sql`insert into connection_items values (2)`.execute(trx)
+      }),
+    )
+    expectCoded(error, 'CONNECTION_LOST', 'HZ09')
+    expect(await storedIDs()).toEqual([1])
+  })
+
   test('an earlier failure does not hide the unknown outcome of a COMMIT', async () => {
     const db = openFailingOnce()
     const error = await rejection(
@@ -342,21 +357,23 @@ describe.skipIf(postgresURL == null)('postgres connection errors', () => {
     },
   )
 
-  test.each(['savepoint "end"', `select 'commit; it''s "rollback"'`, 'savepoint "a""; commit"'])(
-    'quoted text is not transaction control (%s)',
-    async (statement) => {
-      const db = open(proxy.url)
-      const error = await rejection(
-        db.transaction().execute(async (trx) => {
-          await sql.raw(statement).execute(trx)
-          proxy.cut({ statement: 'insert into', when: 'after-reply' })
-          await trx.insertInto('connection_items').values({ id: 1 }).execute()
-        }),
-      )
-      expectCoded(error, 'TRANSACTION_LOST', 'HZ08')
-      expect(await storedIDs()).toEqual([])
-    },
-  )
+  test.each([
+    'savepoint "end"',
+    `select 'commit; it''s "rollback"'`,
+    'select case when true then 1 end',
+    'savepoint "a""; commit"',
+  ])('quoted text is not transaction control (%s)', async (statement) => {
+    const db = open(proxy.url)
+    const error = await rejection(
+      db.transaction().execute(async (trx) => {
+        await sql.raw(statement).execute(trx)
+        proxy.cut({ statement: 'insert into', when: 'after-reply' })
+        await trx.insertInto('connection_items').values({ id: 1 }).execute()
+      }),
+    )
+    expectCoded(error, 'TRANSACTION_LOST', 'HZ08')
+    expect(await storedIDs()).toEqual([])
+  })
 
   test.each([
     `select E'\\''; commit; select E'\\''`,
@@ -497,7 +514,7 @@ describe.skipIf(postgresURL == null)('postgres connection errors', () => {
       const cases: Array<[string, (source: Kysely<Db>) => Promise<unknown>]> = [
         ['23505', (source) => source.executeQuery(duplicate)],
         ['42601', (source) => sql`selec 1`.execute(source)],
-        ...['40001', '40P01', '55P03', '08006', '57P01'].map(
+        ...['22012', '08006', '57P01'].map(
           (code): [string, (source: Kysely<Db>) => Promise<unknown>] => [
             code,
             (source) => raise(code).execute(source),

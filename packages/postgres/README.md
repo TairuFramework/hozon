@@ -35,7 +35,18 @@ try {
 }
 ```
 
-Other database errors, such as constraint violations and deadlocks, are not changed. Their `code` is the SQLSTATE.
+## Busy database and conflicts
+
+| Reason | Code | SQLSTATE in `cause` | Meaning |
+|---|---|---|---|
+| `DATABASE_BUSY` | `HZ08` | `55P03` | Another transaction holds a lock that the statement needs. |
+| `TRANSACTION_CONFLICT` | `HZ08` | `40001`, `40P01` | The transaction lost a serialization conflict or a deadlock. |
+
+The failed statement had no effect. Inside a transaction, run the whole transaction again.
+The error is not changed when the statement could have stored a part of its work, such as a `DO` block or a `CALL` outside a transaction, or any statement after raw SQL that may have ended the transaction.
+When `commit()` fails on a transaction from `db.startTransaction()`, call `rollback()` before trying again, which also releases the connection.
+
+Other database errors, such as constraint violations, are not changed. Their `code` is the SQLSTATE.
 
 If the connection is lost during a rollback, the error that caused the rollback is reported. The server has undone the transaction.
 

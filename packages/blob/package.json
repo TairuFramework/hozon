@@ -28,6 +28,7 @@
     "test:unit": "vitest run"
   },
   "dependencies": {
+    "@hozon/adapter": "workspace:^",
     "@hozon/blob-backend": "workspace:^",
     "@hozon/blob-id": "workspace:^",
     "@hozon/db": "workspace:^",

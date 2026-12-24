@@ -14,6 +14,16 @@ test.each([
     reason: 'ADMISSION_EXPIRED',
     code: 'HZ08',
   },
+  {
+    message: 'HOZON_DATABASE_BUSY: SQLite: database is locked',
+    reason: 'DATABASE_BUSY',
+    code: 'HZ08',
+  },
+  {
+    message: 'HOZON_TRANSACTION_CONFLICT: SQLite: database is locked',
+    reason: 'TRANSACTION_CONFLICT',
+    code: 'HZ08',
+  },
 ] as const)(
   'keeps the full native text and the original error for $reason',
   ({ message, reason, code }) => {
