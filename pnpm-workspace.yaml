@@ -51,8 +51,8 @@ catalog:
   '@vitejs/plugin-react': ^6.4.0
   del-cli: ^8.0.1
   electron: ^45.8.2
-  expo: ^58.1.4
-  expo-sqlite: ~58.0.19
+  expo: ^58.1.5
+  expo-sqlite: ~58.0.20
   expo-status-bar: ^58.0.6
   kysely: ^0.29.10
   kysely-postgres-js: ^5.1.0
