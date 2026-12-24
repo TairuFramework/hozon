@@ -10,6 +10,8 @@ import type {
 import { PostgresJSDialect } from 'kysely-postgres-js'
 import postgres, { type Options, type PostgresType } from 'postgres'
 
+import { PostgresDriver } from './driver.js'
+
 export type PostgresAdapterParams = {
   url: string
   options?: Options<Record<string, PostgresType>>
@@ -37,9 +39,7 @@ class ClosingPostgresJSDialect implements Dialect {
   }
 
   createDriver(): Driver {
-    const driver = this.#dialect.createDriver()
-    driver.destroy = this.#end
-    return driver
+    return new PostgresDriver({ driver: this.#dialect.createDriver(), destroy: this.#end })
   }
 
   createIntrospector(db: Kysely<unknown>): DatabaseIntrospector {

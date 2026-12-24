@@ -11,7 +11,10 @@ export const AdapterErrors = defineErrors('HZ', {
   ADMISSION_EXPIRED: 'unavailable',
   DATABASE_ALREADY_OPEN: 'unavailable',
   SYNC_READ_BUSY: 'unavailable',
+  CONNECTION_FAILED: 'unavailable',
+  TRANSACTION_LOST: 'unavailable',
   WORKER_STOPPED: 'outcomeUnknown',
+  CONNECTION_LOST: 'outcomeUnknown',
   DATABASE_CLOSED: 'cancelled',
   SYNC_READ_TRANSACTION: 'unsupported',
 })
