@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 
+import { fromExpoError } from './errors.js'
+
 export const ENCRYPTION_KEY_LENGTH = 32
 
 export function keyPragma(key: Uint8Array): string {
@@ -18,5 +20,9 @@ export function applyEncryptionKey(database: SQLiteDatabase, key: Uint8Array): v
       'SQLCipher is not available: set `useSQLCipher: true` in the expo-sqlite config plugin',
     )
   }
-  database.execSync('SELECT count(*) FROM sqlite_master')
+  try {
+    database.getFirstSync('SELECT count(*) FROM sqlite_master')
+  } catch (error) {
+    throw fromExpoError(error)
+  }
 }

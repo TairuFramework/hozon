@@ -1,3 +1,4 @@
+import { AdapterErrors } from '@hozon/adapter'
 import { blake3Codec } from '@hozon/blob-id'
 import { blobStoreDefinition, getBlobStore, withBlobLocks } from '@hozon/store-blob'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -487,7 +488,10 @@ test.each(['stageChunk', 'completeFetch'] as const)(
 
 const driverDeadlock = Object.assign(new Error('deadlock'), { code: '40P01' })
 
-test.each([driverDeadlock, new Error('converted deadlock', { cause: driverDeadlock })])(
+test.each([
+  driverDeadlock,
+  AdapterErrors.create('TRANSACTION_CONFLICT', { message: 'deadlock', cause: driverDeadlock }),
+])(
   'owned lock transactions retry a deadlock and caller transactions propagate it: %s',
   async (deadlock) => {
     const { db, service } = await setup()
@@ -510,6 +514,31 @@ test.each([driverDeadlock, new Error('converted deadlock', { cause: driverDeadlo
     expect(attempts).toBe(1)
   },
 )
+
+test('owned lock transactions do not retry an error that only mentions a deadlock', async () => {
+  const { service } = await setup()
+  const cyclic = new Error('cyclic')
+  cyclic.cause = cyclic
+  const conflict = AdapterErrors.create('TRANSACTION_CONFLICT', {
+    message: 'deadlock',
+    cause: driverDeadlock,
+  })
+  for (const failure of [
+    new Error('another failure', { cause: driverDeadlock }),
+    new Error('another failure', { cause: conflict }),
+    AdapterErrors.create('DATABASE_BUSY', { message: 'busy', cause: driverDeadlock }),
+    AdapterErrors.create('TRANSACTION_CONFLICT', { message: 'conflict', cause: conflict }),
+    cyclic,
+  ]) {
+    let attempts = 0
+    const run = service.withLocks([id], async () => {
+      if (++attempts > 1) return
+      throw failure
+    })
+    await expect(run).rejects.toBe(failure)
+    expect(attempts).toBe(1)
+  }
+})
 
 test('a database deadlock before publication retries while a journal drain runs', async () => {
   const { db, service, backend } = await setup()

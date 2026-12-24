@@ -327,6 +327,9 @@ importers:
 
   packages/blob:
     dependencies:
+      '@hozon/adapter':
+        specifier: workspace:^
+        version: link:../adapter
       '@hozon/blob-backend':
         specifier: workspace:^
         version: link:../blob-backend

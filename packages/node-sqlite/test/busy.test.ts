@@ -148,6 +148,72 @@ test('a busy COMMIT leaves the transaction open for the same COMMIT', async () =
   expect(storedIDs()).toEqual([1])
 })
 
+test.each([
+  { controls: ['commit'], stored: [1, 9] },
+  { controls: ['/* done */ commit'], stored: [1, 9] },
+  { controls: ['commit', 'begin'], stored: [1, 9] },
+  { controls: ['rollback'], stored: [9] },
+])('a busy statement after raw $controls keeps its error', async ({ controls, stored }) => {
+  const db = await open()
+  let failure: unknown
+  const error = await rejection(
+    db.transaction().execute(async (trx) => {
+      await insert(trx, 1)
+      for (const control of controls) await sql.raw(control).execute(trx)
+      other.exec('begin immediate; insert into items values (9)')
+      failure = await rejection(insert(trx, 2))
+      throw failure
+    }),
+  )
+  expect(AdapterErrors.hasCategory(error, 'unavailable')).toBe(false)
+  other.exec('commit')
+  expect(failure).toMatchObject({ code: 'ERR_SQLITE_ERROR', errcode: 5 })
+  expect(storedIDs()).toEqual(stored)
+  other.exec('begin immediate')
+  expectBusy(await rejection(insert(db, 3)))
+  expectBusy(await rejection(db.transaction().execute((trx) => insert(trx, 3))))
+  other.exec('rollback')
+})
+
+test('a statement that rolled back its transaction leaves later busy errors plain', async () => {
+  const db = await open()
+  await insert(db, 1)
+  let failure: unknown
+  await rejection(
+    db.transaction().execute(async (trx) => {
+      await insert(trx, 2)
+      await rejection(sql`insert or rollback into items values (1)`.execute(trx))
+      await insert(trx, 3)
+      other.exec('begin immediate')
+      failure = await rejection(insert(trx, 4))
+      throw failure
+    }),
+  )
+  other.exec('rollback')
+  expect(failure).toMatchObject({ code: 'ERR_SQLITE_ERROR', errcode: 5 })
+  expect(storedIDs()).toEqual([1, 3])
+})
+
+test('a controlled transaction holds the connection after a busy COMMIT until its rollback', async () => {
+  const db = await open('delete')
+  const trx = await db.startTransaction().execute()
+  await insert(trx, 1)
+  other.exec('begin; select * from items')
+  expectBusy(await rejection(trx.commit().execute()))
+  other.exec('commit')
+  await expect(trx.commit().execute()).rejects.toThrow('Transaction is in an unknown state')
+  let started = false
+  const next = db.transaction().execute(async (following) => {
+    started = true
+    await insert(following, 2)
+  })
+  await new Promise((resolve) => setImmediate(resolve))
+  expect(started).toBe(false)
+  await trx.rollback().execute()
+  await next
+  expect(storedIDs()).toEqual([2])
+})
+
 test('a reader stops the commit of a single statement', async () => {
   const db = await open('delete')
   other.exec('begin; select * from items')

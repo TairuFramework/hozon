@@ -43,7 +43,8 @@ try {
 | `TRANSACTION_CONFLICT` | `HZ08` | `40001`, `40P01` | The transaction lost a serialization conflict or a deadlock. |
 
 The failed statement had no effect. Inside a transaction, run the whole transaction again.
-The error is not changed when the statement could have stored a part of its work, such as a `DO` block or a `CALL` outside a transaction.
+The error is not changed when the statement could have stored a part of its work, such as a `DO` block or a `CALL` outside a transaction, or any statement after raw SQL that may have ended the transaction.
+When `commit()` fails on a transaction from `db.startTransaction()`, call `rollback()` before trying again, which also releases the connection.
 
 Other database errors, such as constraint violations, are not changed. Their `code` is the SQLSTATE.
 

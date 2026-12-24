@@ -124,10 +124,19 @@ describe.skipIf(postgresURL == null)('postgres busy errors', () => {
       await lock`select 1 from busy_items where id = 2 for update`
       const read = db.selectFrom('busy_items').selectAll().where('id', '=', 2).forUpdate().noWait()
       expectTemporary(await rejection(read.execute()), 'DATABASE_BUSY', '55P03')
+      const delivered: Array<number> = []
       const stream = async (): Promise<void> => {
-        for await (const _row of read.stream(1)) break
+        const rows = db
+          .selectFrom('busy_items')
+          .select('id')
+          .orderBy('id')
+          .forUpdate()
+          .noWait()
+          .stream(1)
+        for await (const row of rows) delivered.push(row.id)
       }
       expectTemporary(await rejection(stream()), 'DATABASE_BUSY', '55P03')
+      expect(delivered).toEqual([1])
       const raw = sql.raw(`update busy_items set value = 7 where id = 1;
         select value, case when value > 0 then 'commit' end from busy_items for update nowait`)
       expectTemporary(await rejection(raw.execute(db)), 'DATABASE_BUSY', '55P03')
@@ -150,19 +159,91 @@ describe.skipIf(postgresURL == null)('postgres busy errors', () => {
     expect(await values()).toEqual([1, 0])
   })
 
-  test('work that may already be stored keeps the database error', async () => {
-    const raise = `do $$ begin raise exception using errcode = '40P01', message = 'probe'; end $$`
-    const procedure = `do $$ begin
-      update busy_items set value = 3 where id = 1;
-      commit;
-      raise exception using errcode = '40P01', message = 'probe';
-    end $$`
-    expectPlain(await rejection(sql.raw(procedure).execute(db)), '40P01')
-    expect(await values()).toEqual([3, 0])
-    const raw = `update busy_items set value = 4 where id = 1; commit; ${raise}`
-    expectPlain(await rejection(sql.raw(raw).execute(db)), '40P01')
-    expect(await values()).toEqual([4, 0])
-    const inTransaction = db.transaction().execute((trx) => sql.raw(raw).execute(trx))
-    expectPlain(await rejection(inTransaction), '40P01')
+  describe('after work that is already stored', () => {
+    const blocked = 'select * from busy_items where id = 2 for update nowait'
+    let lock: postgres.ReservedSql
+
+    beforeEach(async () => {
+      lock = await admin.reserve()
+      await lock`begin`
+      await lock`select 1 from busy_items where id = 2 for update`
+    })
+
+    afterEach(async () => {
+      await lock`rollback`
+      lock.release()
+    })
+
+    test.each(['commit', 'COMMIT WORK', 'end'])(
+      'a batch that contains %s keeps the database error',
+      async (control) => {
+        const batch = sql.raw(
+          `update busy_items set value = value + 1 where id = 1; ${control}; ${blocked}`,
+        )
+        expectPlain(await rejection(batch.execute(db)), '55P03')
+        expect(await values()).toEqual([1, 0])
+        const transaction = db.transaction().execute((trx) => batch.execute(trx))
+        expectPlain(await rejection(transaction), '55P03')
+        expect(await values()).toEqual([2, 0])
+      },
+    )
+
+    test.each([
+      { controls: ['commit'], stored: 1 },
+      { controls: ['commit and chain'], stored: 1 },
+      { controls: ['commit', 'begin'], stored: 1 },
+      { controls: ['rollback'], stored: 0 },
+    ])('a statement after raw $controls keeps the database error', async ({ controls, stored }) => {
+      await db.connection().execute(async (connection) => {
+        const attempt = connection.transaction().execute(async (trx) => {
+          await update(trx, 1, 1)
+          for (const control of controls) await sql.raw(control).execute(trx)
+          await sql.raw(blocked).execute(trx)
+        })
+        expectPlain(await rejection(attempt), '55P03')
+        expect(await values()).toEqual([stored, 0])
+        expectTemporary(
+          await rejection(sql.raw(blocked).execute(connection)),
+          'DATABASE_BUSY',
+          '55P03',
+        )
+        const next = connection.transaction().execute((trx) => sql.raw(blocked).execute(trx))
+        expectTemporary(await rejection(next), 'DATABASE_BUSY', '55P03')
+      })
+    })
+
+    test('a procedure that commits keeps the database error', async () => {
+      await admin.unsafe(`create or replace procedure busy_procedure() language plpgsql as $$ begin
+        update busy_items set value = 3 where id = 1;
+        commit;
+        perform 1 from busy_items where id = 2 for update nowait;
+      end $$`)
+      try {
+        expectPlain(await rejection(sql`call busy_procedure()`.execute(db)), '55P03')
+        expect(await values()).toEqual([3, 0])
+      } finally {
+        await admin`drop procedure busy_procedure()`
+      }
+    })
+  })
+
+  test('a failing COMMIT after an earlier raw COMMIT keeps the database error', async () => {
+    const other = await db.startTransaction().setIsolationLevel('serializable').execute()
+    const error = await rejection(
+      db
+        .transaction()
+        .setIsolationLevel('serializable')
+        .execute(async (trx) => {
+          await update(trx, 1, 1)
+          await sql`commit and chain`.execute(trx)
+          await trx.selectFrom('busy_items').select('value').execute()
+          await other.selectFrom('busy_items').select('value').execute()
+          await update(other, 2, 5)
+          await update(trx, 1, 2)
+          await other.commit().execute()
+        }),
+    )
+    expectPlain(error, '40001')
+    expect(await values()).toEqual([1, 5])
   })
 })

@@ -94,8 +94,13 @@ Node SQLite, the native driver, Expo SQLite and PostgreSQL report them. SQLocal 
 - The failed statement had no effect. Earlier statements of the same transaction are undone only when the transaction is rolled back.
 - Run the whole transaction again, not only the statement. After a conflict, the same statement fails again in the same transaction.
 - A caller that catches the error inside the transaction and then commits stores the other statements. PostgreSQL allows this only after a rollback to a savepoint.
-- A SQLite `COMMIT` that is busy stores nothing and leaves the transaction open. The same `COMMIT` can run again, or the transaction can be rolled back. Kysely and `HozonDB` roll it back.
+- A SQLite `COMMIT` that is busy stores nothing and leaves the transaction open. `db.transaction()` and `HozonDB` roll it back.
 - A PostgreSQL `COMMIT` that fails with one of these errors has undone the transaction.
+- When `commit()` fails on a transaction from `db.startTransaction()`, call `rollback()` before trying again. Kysely accepts no second `commit()`, and the connection is released only by the rollback.
+- If raw SQL may have ended the transaction inside its callback, later errors in that callback are not reported as `HZ08`, because earlier work may be stored.
+
+"No effect" does not cover what a database never rolls back, such as an advanced PostgreSQL sequence, or what a function registered on `adapter.database` has done.
+On PostgreSQL, a statement outside a transaction that starts with a comment keeps its plain error.
 
 The native driver takes these reasons from the prefixes `HOZON_DATABASE_BUSY` and `HOZON_TRANSACTION_CONFLICT`. A native binary built from an older crate still reports `SQLITE_FAILED`.
 Expo SQLite usually reports only the primary result code, so a conflict is then `DATABASE_BUSY`.

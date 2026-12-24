@@ -4,6 +4,7 @@ import { Kysely, sql } from 'kysely'
 import { expect, test } from 'vitest'
 
 import { ExpoDialect } from '../src/driver.js'
+import { applyEncryptionKey } from '../src/encryption.js'
 
 const CODE = 'ERR_INTERNAL_SQLITE_ERROR'
 const IOS = "Calling the 'runAsync' function has failed\n→ Caused by: "
@@ -13,7 +14,7 @@ function expoError(message: string, code: string = CODE): Error {
   return Object.assign(new Error(message), { code })
 }
 
-function open(fail: (source: string) => Error | undefined) {
+function open(fail: (source: string) => Error | undefined, isInTransaction = () => true) {
   const sent: Array<string> = []
   const run = async (source: string) => {
     sent.push(source)
@@ -29,6 +30,7 @@ function open(fail: (source: string) => Error | undefined) {
       await run(source)
       return { changes: 1, lastInsertRowId: 1 }
     },
+    isInTransactionAsync: async () => isInTransaction(),
   } as unknown as SQLiteDatabase
   const dialect = new ExpoDialect({ database, destroy: async () => {} })
   return { db: new Kysely<{ items: { id: number } }>({ dialect }), sent }
@@ -65,6 +67,78 @@ test('a busy COMMIT is rolled back and reported', async () => {
     .catch((failure: unknown) => failure)
   expect(AdapterErrors.isDirect(error, 'DATABASE_BUSY')).toBe(true)
   expect(sent).toEqual(['begin transaction', 'commit', 'rollback'])
+})
+
+test.each([
+  { controls: ['commit'] },
+  { controls: ['; END TRANSACTION'] },
+  { controls: ['/* done */ commit'] },
+  { controls: ['rollback'] },
+  { controls: ['commit', 'begin'] },
+])('a busy statement after raw $controls keeps its error', async ({ controls }) => {
+  const cause = expoError(`${IOS}Error code 5: database is locked`)
+  let failing = false
+  const { db } = open((source) => (failing && source.startsWith('insert') ? cause : undefined))
+  const insert = (source: typeof db) => source.insertInto('items').values({ id: 1 }).execute()
+  const run = db.transaction().execute(async (trx) => {
+    for (const control of controls) await sql.raw(control).execute(trx)
+    failing = true
+    await insert(trx)
+  })
+  await expect(run).rejects.toBe(cause)
+  for (const next of [insert(db), db.transaction().execute(insert)]) {
+    const error = await next.catch((failure: unknown) => failure)
+    expect(AdapterErrors.isDirect(error, 'DATABASE_BUSY')).toBe(true)
+  }
+})
+
+test.each([
+  'rollback to savepoint attempt',
+  'ROLLBACK TRANSACTION TO attempt',
+  `select 'commit'`,
+  'select case when true then 1 end',
+])('a busy statement after raw %s is converted', async (statement) => {
+  const cause = expoError(`${IOS}Error code 5: database is locked`)
+  const { db } = open((source) => (source.startsWith('insert') ? cause : undefined))
+  const error = await db
+    .transaction()
+    .execute(async (trx) => {
+      await sql.raw(statement).execute(trx)
+      await trx.insertInto('items').values({ id: 1 }).execute()
+    })
+    .catch((failure: unknown) => failure)
+  expect(AdapterErrors.isDirect(error, 'DATABASE_BUSY')).toBe(true)
+})
+
+test('a busy statement keeps its error when SQLite has already ended the transaction', async () => {
+  const cause = expoError(`${IOS}Error code 5: database is locked`)
+  const { db } = open(
+    (source) => (source.startsWith('insert') ? cause : undefined),
+    () => false,
+  )
+  const run = db.transaction().execute((trx) => {
+    return trx.insertInto('items').values({ id: 1 }).execute()
+  })
+  await expect(run).rejects.toBe(cause)
+})
+
+test('a locked file is reported while the encryption key is checked', () => {
+  const cause = expoError(`${ANDROID}Error code 5: database is locked`)
+  const database = {
+    execSync: () => {},
+    getFirstSync: (source: string) => {
+      if (source.startsWith('SELECT')) throw cause
+      return { cipher_version: '4.6.1 community' }
+    },
+  } as unknown as SQLiteDatabase
+  let error: unknown
+  try {
+    applyEncryptionKey(database, new Uint8Array(32))
+  } catch (failure) {
+    error = failure
+  }
+  expect(AdapterErrors.isDirect(error, 'DATABASE_BUSY')).toBe(true)
+  expect(error).toMatchObject({ cause })
 })
 
 test.each([

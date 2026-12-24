@@ -16,6 +16,8 @@ type WrappedStatement = {
 }
 
 export type WrappedDatabase = {
+  startTransactionScope(): void
+  endTransactionScope(): void
   close(): void
   prepare(sql: string): WrappedStatement
 }
@@ -33,21 +35,27 @@ function toMetadataValue(value: number | bigint): number | bigint {
     : value
 }
 
-function* iterateRows(rows: IterableIterator<unknown>): IterableIterator<unknown> {
-  try {
-    while (true) {
-      const result = withSQLiteErrors(() => rows.next())
-      if (result.done) return
-      yield result.value
-    }
-  } finally {
-    rows.return?.()
-  }
-}
-
 export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
   let closed = false
+  let scope: { ended: boolean } | null = null
   const statements = new LRUCache<string, StatementSync>({ maxEntries: STATEMENT_CACHE_SIZE })
+
+  function guard<T>(run: () => T): T {
+    if (scope && database.isOpen && !database.isTransaction) scope.ended = true
+    return scope?.ended ? run() : withSQLiteErrors(run)
+  }
+
+  function* iterateRows(rows: IterableIterator<unknown>): IterableIterator<unknown> {
+    try {
+      while (true) {
+        const result = guard(() => rows.next())
+        if (result.done) return
+        yield result.value
+      }
+    } finally {
+      rows.return?.()
+    }
+  }
 
   function getStatement(sql: string): StatementSync {
     let statement = statements.get(sql)
@@ -59,6 +67,12 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
   }
 
   return {
+    startTransactionScope(): void {
+      scope = { ended: false }
+    },
+    endTransactionScope(): void {
+      scope = null
+    },
     close(): void {
       if (closed) {
         return
@@ -70,10 +84,10 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
     prepare(sql: string): WrappedStatement {
       return {
         get reader(): boolean {
-          return withSQLiteErrors(() => getStatement(sql).columns().length > 0)
+          return guard(() => getStatement(sql).columns().length > 0)
         },
         all(parameters: ReadonlyArray<unknown>): Array<unknown> {
-          return withSQLiteErrors(() => {
+          return guard(() => {
             return getStatement(sql).all(...(bindParameters(parameters) as Array<never>))
           })
         },
@@ -81,10 +95,10 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
           changes: number | bigint
           lastInsertRowid: number | bigint
         } {
-          const statement = withSQLiteErrors(() => getStatement(sql))
+          const statement = guard(() => getStatement(sql))
           statement.setReadBigInts(true)
           try {
-            const result = withSQLiteErrors(() => {
+            const result = guard(() => {
               return statement.run(...(bindParameters(parameters) as Array<never>))
             })
             return {
@@ -97,7 +111,7 @@ export function wrapDatabase(database: DatabaseSync): WrappedDatabase {
         },
         iterate(parameters: ReadonlyArray<unknown>): IterableIterator<unknown> {
           return iterateRows(
-            withSQLiteErrors(() => {
+            guard(() => {
               return database
                 .prepare(sql)
                 .iterate(

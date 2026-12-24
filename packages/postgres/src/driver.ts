@@ -13,7 +13,7 @@ import type {
 import { fromConnectError, fromStatementError } from './connection-errors.js'
 import { getTransactionControl, isUndoneByError } from './transaction-control.js'
 
-type Transaction = { mayCommit: boolean }
+type Transaction = { ended: boolean; mayCommit: boolean }
 
 class PostgresConnection implements DatabaseConnection {
   #connection: DatabaseConnection
@@ -29,7 +29,7 @@ class PostgresConnection implements DatabaseConnection {
   }
 
   async begin(run: () => Promise<void>): Promise<void> {
-    const transaction = { mayCommit: false }
+    const transaction = { ended: false, mayCommit: false }
     this.#transaction = transaction
     try {
       await run()
@@ -40,6 +40,11 @@ class PostgresConnection implements DatabaseConnection {
     }
   }
 
+  async commit(run: () => Promise<void>): Promise<void> {
+    await run()
+    this.#transaction = null
+  }
+
   async rollback(run: () => Promise<void>): Promise<void> {
     const previous = this.#lastFailure
     try {
@@ -48,6 +53,8 @@ class PostgresConnection implements DatabaseConnection {
       if (AdapterErrors.isDirect(error, 'TRANSACTION_LOST')) return
       if (previous && AdapterErrors.isDirect(error, 'CONNECTION_LOST')) throw previous.error
       throw error
+    } finally {
+      this.#transaction = null
     }
   }
 
@@ -93,17 +100,16 @@ class PostgresConnection implements DatabaseConnection {
 
   #prepareSend(query: CompiledQuery): (error: unknown) => unknown {
     const transaction = this.#transaction
+    const afterEnd = transaction?.ended === true
     const control = getTransactionControl(query)
-    if (control !== 'none') this.#transaction = null
-    if (control === 'unknown' && transaction) transaction.mayCommit = true
+    if (transaction && control !== 'none') transaction.ended = true
+    if (transaction && control === 'unknown') transaction.mayCommit = true
 
     return (error) => {
       const failure = fromStatementError(error, {
-        transactionUndone: transaction !== null && !transaction.mayCommit,
-        statementUndone: isUndoneByError(query.sql, {
-          control,
-          inTransaction: transaction !== null,
-        }),
+        transactionUndone: transaction !== null && !afterEnd && !transaction.mayCommit,
+        statementUndone:
+          !afterEnd && isUndoneByError(query.sql, { control, inTransaction: transaction !== null }),
       })
       this.#lastFailure = { error: failure }
       return failure
@@ -147,7 +153,9 @@ export class PostgresDriver implements Driver {
   }
 
   async commitTransaction(connection: DatabaseConnection): Promise<void> {
-    await this.#driver.commitTransaction(connection)
+    await (connection as PostgresConnection).commit(() => {
+      return this.#driver.commitTransaction(connection)
+    })
   }
 
   async rollbackTransaction(connection: DatabaseConnection): Promise<void> {

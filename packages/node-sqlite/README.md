@@ -26,6 +26,8 @@ SQLite reports a database that another connection is using as busy or locked. Th
 - `TRANSACTION_CONFLICT`: another connection wrote after this transaction started reading. SQLite does not wait in this case.
 
 The failed statement had no effect. Inside a transaction, run the whole transaction again.
-A `COMMIT` that is busy stores nothing. The transaction stays open until it is rolled back, which Kysely and `HozonDB` do for their own transactions.
+A `COMMIT` that is busy stores nothing. The transaction stays open until it is rolled back. `db.transaction()` and `HozonDB` do this themselves.
+After a busy `commit()` of a transaction from `db.startTransaction()`, call `rollback()` before trying again. The adapter has one connection, and the open transaction keeps it.
+If raw SQL ends the transaction inside its callback, later busy errors in that callback are not changed.
 
 See the [driver reference](../../docs/reference/drivers.md).

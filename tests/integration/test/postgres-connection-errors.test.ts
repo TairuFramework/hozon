@@ -221,6 +221,21 @@ describe.skipIf(postgresURL == null)('postgres connection errors', () => {
     return open(proxy.url, { transform: { row: { from } } })
   }
 
+  test('a new transaction started with raw SQL does not hide an earlier COMMIT', async () => {
+    const db = open(proxy.url)
+    const error = await rejection(
+      db.transaction().execute(async (trx) => {
+        await sql`insert into connection_items values (1)`.execute(trx)
+        await sql`commit`.execute(trx)
+        await sql`begin`.execute(trx)
+        proxy.cut({ statement: 'values (2)', when: 'after-reply' })
+        await sql`insert into connection_items values (2)`.execute(trx)
+      }),
+    )
+    expectCoded(error, 'CONNECTION_LOST', 'HZ09')
+    expect(await storedIDs()).toEqual([1])
+  })
+
   test('an earlier failure does not hide the unknown outcome of a COMMIT', async () => {
     const db = openFailingOnce()
     const error = await rejection(
