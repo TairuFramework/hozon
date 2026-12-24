@@ -212,6 +212,33 @@ describe.skipIf(postgresURL == null)('postgres busy errors', () => {
       })
     })
 
+    test('a COMMIT answered with ROLLBACK ends the transaction for the connection', async () => {
+      await db.connection().execute(async (connection) => {
+        const attempt = connection.transaction().execute(async (trx) => {
+          await rejection(sql.raw(blocked).execute(trx))
+        })
+        expect(await rejection(attempt)).toHaveProperty('name', 'AbortedTransactionError')
+        expectTemporary(
+          await rejection(sql.raw(blocked).execute(connection)),
+          'DATABASE_BUSY',
+          '55P03',
+        )
+      })
+    })
+
+    test.each([
+      'rollback to savepoint attempt',
+      'ROLLBACK WORK TO SAVEPOINT attempt',
+      'rollback transaction to attempt',
+    ])('%s keeps the transaction', async (control) => {
+      const attempt = db.transaction().execute(async (trx) => {
+        await sql`savepoint attempt`.execute(trx)
+        await sql.raw(control).execute(trx)
+        await sql.raw(blocked).execute(trx)
+      })
+      expectTemporary(await rejection(attempt), 'DATABASE_BUSY', '55P03')
+    })
+
     test('a procedure that commits keeps the database error', async () => {
       await admin.unsafe(`create or replace procedure busy_procedure() language plpgsql as $$ begin
         update busy_items set value = 3 where id = 1;

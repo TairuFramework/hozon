@@ -9,7 +9,7 @@ const LEADING_WORD = /^\s*[a-z(]/i
 const PLAIN_ROLLBACK = /^\s*(?:abort|rollback)\s*;?\s*$/i
 const PLAIN_COMMIT = /^\s*(?:commit|end)\s*;?\s*$/i
 const DATA_STATEMENT = /^\s*(?:\(|(?:delete|insert|merge|select|table|update|values|with)\b)/i
-const ROLLBACK_TO = /\brollback\s+to\b/gi
+const ROLLBACK_TO = /\brollback\s+(?:(?:transaction|work)\s+)?to\b/gi
 const QUOTED = /'[^']*'|"[^"]*"/g
 const UNSURE = /[\\$]|--|\/\*/
 

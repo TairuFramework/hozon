@@ -1,13 +1,14 @@
 import { AdapterErrors } from '@hozon/adapter'
-import type {
-  AbortableOperationOptions,
-  CompiledQuery,
-  ControlConnectionProvider,
-  DatabaseConnection,
-  Driver,
-  QueryCompiler,
-  QueryResult,
-  TransactionSettings,
+import {
+  type AbortableOperationOptions,
+  type CompiledQuery,
+  type ControlConnectionProvider,
+  type DatabaseConnection,
+  type Driver,
+  isAbortedTransactionError,
+  type QueryCompiler,
+  type QueryResult,
+  type TransactionSettings,
 } from 'kysely'
 
 import { fromConnectError, fromStatementError } from './connection-errors.js'
@@ -41,8 +42,13 @@ class PostgresConnection implements DatabaseConnection {
   }
 
   async commit(run: () => Promise<void>): Promise<void> {
-    await run()
-    this.#transaction = null
+    try {
+      await run()
+      this.#transaction = null
+    } catch (error) {
+      if (isAbortedTransactionError(error)) this.#transaction = null
+      throw error
+    }
   }
 
   async rollback(run: () => Promise<void>): Promise<void> {

@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { AdapterErrors } from '@hozon/adapter'
 import type { SQLiteDatabase } from 'expo-sqlite'
 import { Kysely, sql } from 'kysely'
@@ -120,6 +124,65 @@ test('a busy statement keeps its error when SQLite has already ended the transac
     return trx.insertInto('items').values({ id: 1 }).execute()
   })
   await expect(run).rejects.toBe(cause)
+})
+
+function openSQLite(file: string) {
+  const handle = new DatabaseSync(file)
+  const run = async <T>(call: () => T): Promise<T> => {
+    try {
+      return call()
+    } catch (error) {
+      const { errcode, message } = error as Error & { errcode: number }
+      throw expoError(`${IOS}Error code ${errcode & 0xff}: ${message}`)
+    }
+  }
+  const database = {
+    getAllAsync: (source: string, values: Array<number>) => {
+      return run(() => handle.prepare(source).all(...values))
+    },
+    runAsync: (source: string, values: Array<number>) => {
+      return run(() => {
+        const { changes, lastInsertRowid } = handle.prepare(source).run(...values)
+        return { changes, lastInsertRowId: lastInsertRowid }
+      })
+    },
+    isInTransactionAsync: async () => handle.isTransaction,
+  } as unknown as SQLiteDatabase
+  const destroy = async (): Promise<void> => handle.close()
+  return new Kysely<{ items: { id: number } }>({ dialect: new ExpoDialect({ database, destroy }) })
+}
+
+test('a savepoint after an automatic rollback does not hide stored work', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hozon-expo-busy-'))
+  const file = join(directory, 'items.db')
+  const other = new DatabaseSync(file)
+  other.exec('pragma journal_mode = wal; create table items (id integer primary key)')
+  other.exec('insert into items values (1)')
+  const db = openSQLite(file)
+  const insert = (source: typeof db, id: number) => {
+    return source.insertInto('items').values({ id }).execute()
+  }
+  const captured = (run: Promise<unknown>) => run.catch((failure: unknown) => failure)
+  try {
+    const error = await captured(
+      db.transaction().execute(async (trx) => {
+        await captured(sql`insert or rollback into items values (1)`.execute(trx))
+        await insert(trx, 2)
+        await sql`savepoint attempt`.execute(trx)
+        other.exec('begin immediate')
+        await insert(trx, 3)
+      }),
+    )
+    expect(error).toMatchObject({ code: CODE })
+    expect(AdapterErrors.hasCategory(error, 'unavailable')).toBe(false)
+    expect(other.prepare('select id from items order by id').all()).toEqual([{ id: 1 }, { id: 2 }])
+    const next = await captured(db.transaction().execute((trx) => insert(trx, 3)))
+    expect(AdapterErrors.isDirect(next, 'DATABASE_BUSY')).toBe(true)
+  } finally {
+    other.close()
+    await db.destroy()
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 test('a locked file is reported while the encryption key is checked', () => {

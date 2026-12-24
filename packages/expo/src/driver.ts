@@ -131,9 +131,8 @@ class ExpoConnection implements DatabaseConnection {
       if (scope && mayEndTransaction(sql)) scope.ended = true
       return result
     } catch (error) {
-      const failure = fromExpoError(error)
-      if (failure === error || scope === null) throw failure
-      throw !scope.ended && (await this.#isInTransaction()) ? failure : error
+      if (scope && !scope.ended && !(await this.#isInTransaction())) scope.ended = true
+      throw scope?.ended ? error : fromExpoError(error)
     }
   }
 
