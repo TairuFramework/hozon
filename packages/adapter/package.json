@@ -1,6 +1,6 @@
 {
   "name": "@hozon/adapter",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Database adapter interfaces and dialect behavior for Hozon",
   "repository": {
     "type": "git",

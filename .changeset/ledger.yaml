@@ -38,6 +38,10 @@
   dir: packages/adapter
   intents:
     - postgres-connection-codes
+"@hozon/adapter@0.3.7":
+  dir: packages/adapter
+  intents:
+    - busy-codes
 "@hozon/blob-backend@0.1.0":
   dir: packages/blob-backend
   intents:
@@ -115,6 +119,10 @@
   dir: packages/blob
   intents:
     - coded-errors
+"@hozon/blob@0.4.4":
+  dir: packages/blob
+  intents:
+    - busy-codes
 "@hozon/conformance@0.1.0":
   dir: packages/conformance
   intents:
@@ -213,6 +221,10 @@
   dir: packages/expo
   intents:
     - write-priority
+"@hozon/expo@0.2.4":
+  dir: packages/expo
+  intents:
+    - busy-codes
 "@hozon/logtape@0.1.0":
   dir: packages/logtape
   intents:
@@ -249,6 +261,10 @@
   dir: packages/native
   intents:
     - coded-errors
+"@hozon/native@0.1.6":
+  dir: packages/native
+  intents:
+    - busy-codes
 "@hozon/node-sqlite@0.1.0":
   dir: packages/node-sqlite
   intents:
@@ -269,6 +285,10 @@
   dir: packages/node-sqlite
   intents:
     - sozai-cache
+"@hozon/node-sqlite@0.3.4":
+  dir: packages/node-sqlite
+  intents:
+    - busy-codes
 "@hozon/otel@0.1.0":
   dir: packages/otel
   intents:
@@ -289,6 +309,10 @@
   dir: packages/postgres
   intents:
     - postgres-connection-codes
+"@hozon/postgres@0.3.2":
+  dir: packages/postgres
+  intents:
+    - busy-codes
 "@hozon/provider@0.1.0":
   dir: packages/provider
   intents:

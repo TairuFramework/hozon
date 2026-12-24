@@ -1,6 +1,6 @@
 {
   "name": "@hozon/expo",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Expo SQLite adapter for Hozon",
   "repository": {
     "type": "git",
