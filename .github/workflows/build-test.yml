@@ -9,5 +9,6 @@ jobs:
     with:
       comments-check: true
       error-codes-check: true
+      code-check: true
       node-versions: "[24, 26]"
       integration-tests-dir: tests/integration

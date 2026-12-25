@@ -19,7 +19,7 @@
     "build:types": "del-cli \"lib/**/*.d.ts\" \"lib/**/*.d.ts.map\" && tsc --emitDeclarationOnly --skipLibCheck",
     "build:types:ci": "tsc --emitDeclarationOnly --skipLibCheck --declarationMap false",
     "test": "pnpm run test:types",
-    "test:types": "tsc --noEmit --skipLibCheck -p tsconfig.json"
+    "test:types": "kigu-types --noEmit --skipLibCheck -p tsconfig.json"
   },
   "dependencies": {
     "vitest": "catalog:"
