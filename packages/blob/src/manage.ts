@@ -117,7 +117,7 @@ export async function deleteBlob(
       await Promise.all(sessions.map((session) => ctx.backend.abortStaging(session.stagingID)))
     })
     if (entry.state === 'local' && ctx.db.isTransactionBound) {
-      afterCommit(ctx, tx, () => deleteBytes(ctx, blobID))
+      void afterCommit(ctx, tx, () => deleteBytes(ctx, blobID))
     }
     return entry.state
   })
@@ -137,7 +137,7 @@ export async function evictBlob(ctx: ManageContext, id: string): Promise<boolean
     await store.setState(blobID, 'remote')
     await store.enqueueByteDeletion(blobID)
     await store.upsertReleases([blobID])
-    if (ctx.db.isTransactionBound) afterCommit(ctx, tx, () => deleteBytes(ctx, blobID))
+    if (ctx.db.isTransactionBound) void afterCommit(ctx, tx, () => deleteBytes(ctx, blobID))
     return true
   })
   if (evicted && !ctx.db.isTransactionBound) await deleteBytes(ctx, blobID)

@@ -24,7 +24,7 @@
     "build:types:ci": "tsc --emitDeclarationOnly --skipLibCheck --declarationMap false",
     "prepack": "pnpm run build:clean && pnpm run build:js && pnpm run build:types:ci",
     "test": "pnpm run test:types",
-    "test:types": "tsc --noEmit --skipLibCheck"
+    "test:types": "kigu-types --noEmit --skipLibCheck"
   },
   "dependencies": {
     "@hozon/adapter": "workspace:^",
