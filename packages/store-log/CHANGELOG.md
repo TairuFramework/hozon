@@ -1,5 +1,11 @@
 # @hozon/store-log
 
+## 0.4.3
+
+### Patch Changes
+
+- `queryLogs`, `getTraceLogs` and `getSpans` check each stored row. A row that does not hold a log or a span is left out, and the number of such rows is reported once per call through `@sozai/log`. The row stays in the table.
+
 ## 0.4.2
 
 ### Patch Changes

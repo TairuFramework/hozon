@@ -35,15 +35,15 @@ catalog:
   '@opentelemetry/core': ^3.2.0
   '@opentelemetry/sdk-trace': ^3.2.0
   '@playwright/test': 1.66.1
-  '@sozai/async': ^0.4.7
+  '@sozai/async': ^0.4.9
   '@sozai/bytes': ^0.1.0
   '@sozai/cache': ^0.1.0
   '@sozai/codec': ^0.5.1
-  '@sozai/error': ^0.1.0
+  '@sozai/error': ^0.1.1
   '@sozai/json': ^0.4.2
   '@sozai/lock': ^0.1.2
   '@sozai/log': ^0.4.0
-  '@sozai/runtime': ^0.1.1
+  '@sozai/runtime': ^0.1.3
   '@testcontainers/postgresql': ^12.2.3
   '@types/node': ^26.6.12
   '@types/react': ~19.3.0
@@ -64,7 +64,7 @@ catalog:
   sqlocal: ^0.18.0
   testcontainers: ^12.1.0
   typescript: ^7.1.2
-  vite: ^8.4.5
+  vite: ^8.4.6
   vitest: 5.1.2
   '@kigu/dev': ^0.4.4
 

@@ -377,6 +377,10 @@
   dir: packages/store-log
   intents:
     - sozai-split-republish
+"@hozon/store-log@0.4.3":
+  dir: packages/store-log
+  intents:
+    - checked-rows
 "@hozon/store-telemetry@0.1.0":
   dir: packages/store-telemetry
   intents:
@@ -397,3 +401,7 @@
   dir: packages/store-telemetry
   intents:
     - sozai-split-republish
+"@hozon/store-telemetry@0.4.3":
+  dir: packages/store-telemetry
+  intents:
+    - checked-rows
