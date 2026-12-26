@@ -4,12 +4,9 @@ import { chunk, withKeepSet, withStoreTransaction } from '@hozon/db'
 import { b64uFromUTF, b64uToUTF } from '@sozai/codec'
 
 import { categoryRange, encodeCategory } from './category.js'
+import { isStoredLog, isStoredTracedLog, readLogs } from './read.js'
 import type { LogTables } from './tables.js'
-import type { LogStore, StoredLog, TracedLog } from './types.js'
-
-function decodeLog(data: StoredLog | string): StoredLog {
-  return typeof data === 'string' ? (JSON.parse(data) as StoredLog) : data
-}
+import type { LogStore } from './types.js'
 
 function encodeCursor(timestamp: number, seq: number): string {
   return b64uFromUTF(JSON.stringify([timestamp, seq]))
@@ -92,7 +89,7 @@ export function createLogStoreAPI(db: Kysely<LogTables>, adapter: Adapter): LogS
       const page = rows.slice(0, limit)
       const last = page.at(-1)
       return {
-        logs: page.map((row) => decodeLog(row.data)),
+        logs: readLogs(page, isStoredLog),
         ...(rows.length > limit && last !== undefined
           ? { cursor: encodeCursor(last.timestamp, last.seq) }
           : {}),
@@ -106,7 +103,7 @@ export function createLogStoreAPI(db: Kysely<LogTables>, adapter: Adapter): LogS
         .orderBy('timestamp')
         .orderBy('seq')
         .execute()
-      return rows.map((row) => decodeLog(row.data) as TracedLog)
+      return readLogs(rows, isStoredTracedLog)
     },
     async deleteByTrace(traceIDs) {
       if (traceIDs.length === 0) return 0

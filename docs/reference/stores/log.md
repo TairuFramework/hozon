@@ -2,6 +2,7 @@
 
 `queryLogs` and `getTraceLogs` decode the JSON `data` column once.
 JSON-looking strings in `properties`, messages, and other payload fields remain strings. Nested objects and arrays retain their structure.
+A row that does not hold a `StoredLog` is left out, and the number of such rows is reported once per call in the log category `['hozon', 'store-log']`. The row stays in the table, and the cursor still moves past it, so a page can hold fewer logs than `limit` while more follow.
 
 `@hozon/store-log` exports `LOG_STORE`, `logStoreDefinition`, `getLogStore`, `LogTables`, `LogLevel`, `StoredLog`, `TracedLog`, `QueryLogsParams`, `LogStore`, `isTracedLog`, `encodeCategory`, and `categoryRange`.
 
