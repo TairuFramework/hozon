@@ -261,3 +261,18 @@ test('migration creates the table columns, unique span pair and required indexes
       .map((column) => column.name),
   ).toEqual(['trace_id', 'span_id'])
 })
+
+test('leaves out a stored span that cannot be read and reports how many', async () => {
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const spans = ['a', 'b', 'c'].map((spanID, index) => span({ spanID, startTime: index }))
+  await store.addSpans(spans)
+  const update = adapter.database.prepare('UPDATE hozon_spans SET data = ? WHERE span_id = ?')
+  update.run('{"name":"secret', 'a')
+  update.run(JSON.stringify({ ...spans[1], events: [{ name: 'secret' }] }), 'b')
+
+  expect(await store.getSpans('trace-one')).toEqual([spans[2]])
+  expect(report.mock.calls).toEqual([
+    ['[@hozon/store-telemetry] Left out 2 stored spans that cannot be read'],
+  ])
+  expect(adapter.database.prepare('SELECT count(*) AS count FROM hozon_spans').get()?.count).toBe(3)
+})
