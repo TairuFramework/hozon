@@ -2,6 +2,7 @@
 
 `getSpans` decodes the JSON `data` column once.
 JSON-looking strings in span and event attributes remain strings. Nested objects and arrays retain their structure.
+A row that does not hold a `StoredSpan` is left out, and the number of such rows is reported once per call in the log category `['hozon', 'store-telemetry']`. The row stays in the table.
 
 `@hozon/store-telemetry` exports `TELEMETRY_STORE`, `telemetryStoreDefinition`, `getTelemetryStore`, `TelemetryTables`, `StoredSpan`, and `TelemetryStore`.
 

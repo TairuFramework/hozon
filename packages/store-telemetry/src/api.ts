@@ -2,8 +2,9 @@ import type { Adapter } from '@hozon/adapter'
 import type { Kysely } from '@hozon/db'
 import { chunk, withKeepSet, withStoreTransaction } from '@hozon/db'
 
+import { readSpans } from './read.js'
 import type { TelemetryTables } from './tables.js'
-import type { StoredSpan, TelemetryStore } from './types.js'
+import type { TelemetryStore } from './types.js'
 
 export function createTelemetryStoreAPI(
   db: Kysely<TelemetryTables>,
@@ -55,9 +56,7 @@ export function createTelemetryStoreAPI(
         .orderBy('start_time')
         .orderBy('seq')
         .execute()
-      return rows.map((row) =>
-        typeof row.data === 'string' ? (JSON.parse(row.data) as StoredSpan) : row.data,
-      )
+      return readSpans(rows)
     },
     async deleteByTrace(traceIDs) {
       if (traceIDs.length === 0) return 0

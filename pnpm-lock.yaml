@@ -190,8 +190,8 @@ catalogs:
       specifier: ^8.1.2
       version: 8.1.2
     '@kigu/dev':
-      specifier: ^0.4.3
-      version: 0.4.3
+      specifier: ^0.4.4
+      version: 0.4.4
     '@logtape/logtape':
       specifier: ^2.4.3
       version: 2.4.3
@@ -229,8 +229,8 @@ catalogs:
       specifier: ^0.1.0
       version: 0.1.0
     '@sozai/json':
-      specifier: ^0.4.1
-      version: 0.4.1
+      specifier: ^0.4.2
+      version: 0.4.2
     '@sozai/log':
       specifier: ^0.4.0
       version: 0.4.0
@@ -307,7 +307,7 @@ importers:
     devDependencies:
       '@kigu/dev':
         specifier: 'catalog:'
-        version: 0.4.3(@opentelemetry/api@1.10.0)(supports-color@8.1.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+        version: 0.4.4(@opentelemetry/api@1.10.0)(supports-color@8.1.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/adapter:
     dependencies:
@@ -524,7 +524,7 @@ importers:
         version: link:../store-log
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.4.1
+        version: 0.4.2
       '@sozai/log':
         specifier: 'catalog:'
         version: 0.4.0(@logtape/logtape@2.4.3)
@@ -611,7 +611,7 @@ importers:
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.4.1
+        version: 0.4.2
       '@sozai/log':
         specifier: 'catalog:'
         version: 0.4.0(@logtape/logtape@2.4.3)
@@ -748,7 +748,10 @@ importers:
         version: 0.5.1
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.4.1
+        version: 0.4.2
+      '@sozai/log':
+        specifier: 'catalog:'
+        version: 0.4.0(@logtape/logtape@2.4.3)
     devDependencies:
       '@hozon/node-sqlite':
         specifier: workspace:^
@@ -779,7 +782,10 @@ importers:
         version: link:../db
       '@sozai/json':
         specifier: 'catalog:'
-        version: 0.4.1
+        version: 0.4.2
+      '@sozai/log':
+        specifier: 'catalog:'
+        version: 0.4.0(@logtape/logtape@2.4.3)
     devDependencies:
       '@hozon/node-sqlite':
         specifier: workspace:^
@@ -2040,8 +2046,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@kigu/dev@0.4.3':
-    resolution: {integrity: sha512-s6VU3DPNdGjAXtEyQ1AnYZZFdyHdZbyagmJVMBTQyBnxlPt96Aj+HZHKiqXOqrtALgetJwpwuorT9/QzVfH9Uw==}
+  '@kigu/dev@0.4.4':
+    resolution: {integrity: sha512-NxAc6gIGoFGjrUyN8gcTs5/wOb4xFecEECs3TA5tCzlF2RA8kyV9aA3+Sa/O0ZjF14Gas7l3dLJrRn3tGbqT8Q==}
     hasBin: true
 
   '@kwsites/file-exists@1.1.1':
@@ -2636,6 +2642,9 @@ packages:
   '@sozai/async@0.4.7':
     resolution: {integrity: sha512-usfkVfesqTkwXhvSq6q79vJuXjdfX3AYU+cpJS+6Mqq8d49tNXxLel1Xu54Uf9YlcwgAug++NlWDl9ex/OGM5g==}
 
+  '@sozai/async@0.4.9':
+    resolution: {integrity: sha512-p6A2LhJR8n75SaHDonrc/3dPt+XMjLgHIuipf12kek0xflurrd9GRNud6v+vnBHnxyK+UzgNH6i0Z32l3MAozw==}
+
   '@sozai/bytes@0.1.0':
     resolution: {integrity: sha512-ADQhbN6mHjc7XePBh2W1Bo/fyTHSITRGlzgWmldcrbdmWIfNrf7LUpkrhB5b2u1rN/ijy8MFlEnl0ZRXwnwskg==}
 
@@ -2648,13 +2657,19 @@ packages:
   '@sozai/error@0.1.0':
     resolution: {integrity: sha512-lrluG6NB/fYNZUEO3CclG0m5BbZQdh3LSL9SqHkkklxZJgt5QTxcs67h5nKuRFCSper4Fg4i5fRA2kWDMiWAUA==}
 
-  '@sozai/json@0.4.1':
-    resolution: {integrity: sha512-kZiYmYB2GNKjXXzt2V7UMbJtFBF0ZcEH/f3zd2rE22xVJ72FeuNx1DsWJycYM3xHjOIVNDKhTAy1y4pYMcwF6Q==}
+  '@sozai/error@0.1.1':
+    resolution: {integrity: sha512-5O4YhBpfBwNoDFE16fXn3Dp56rF/HDCOY3KIsO9vF4S+7khtG+5rhlDuYtnBm5FmVj94JR8WPAu9Eqqik7bbDA==}
+
+  '@sozai/json@0.4.2':
+    resolution: {integrity: sha512-V8xPn6KyIXeeSlA8dtOiZwtTT8Nz0DacaasSNuU7Yg1QkVbNbpudbfhycXBRCcSEOysWDs9tdI7hljSUZbpPFA==}
 
   '@sozai/log@0.4.0':
     resolution: {integrity: sha512-t/r0WfnC3n94s21pw3/2YV/C/0WTKzbrtsNGv8gNdDeKBFJ0a9jYEo8MBpcLr1c1zn15S5k3Gpt9sf3VvFGPEQ==}
     peerDependencies:
       '@logtape/logtape': ^2.3.11
+
+  '@sozai/result@0.3.0':
+    resolution: {integrity: sha512-tMExtyIoPzA2RjY9Ye4XB00mIXl5SxcPw9c8grK4x2Q6ZVWWT+n2gHrRHzNVJ3ffQ2BJTM131sQ1ESSi3i6JtA==}
 
   '@sozai/runtime@0.1.1':
     resolution: {integrity: sha512-620f3tYGfSzVXdm+TBb4R+AoMdbj6lpvqYZGeIsU4N2HmUD+I9segc0w0ZURS1gZy1mt+dz+x1fPM7kc0cIeVw==}
@@ -7052,7 +7067,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@kigu/dev@0.4.3(@opentelemetry/api@1.10.0)(supports-color@8.1.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))':
+  '@kigu/dev@0.4.4(@opentelemetry/api@1.10.0)(supports-color@8.1.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@biomejs/biome': 2.6.12
       '@swc/cli': 0.8.2(@swc/core@1.16.32)(supports-color@8.1.1)
@@ -7500,6 +7515,8 @@ snapshots:
 
   '@sozai/async@0.4.7': {}
 
+  '@sozai/async@0.4.9': {}
+
   '@sozai/bytes@0.1.0': {}
 
   '@sozai/cache@0.1.0': {}
@@ -7508,13 +7525,21 @@ snapshots:
 
   '@sozai/error@0.1.0': {}
 
-  '@sozai/json@0.4.1':
+  '@sozai/error@0.1.1': {}
+
+  '@sozai/json@0.4.2':
     dependencies:
       '@sozai/codec': 0.5.1
+      '@sozai/error': 0.1.1
+      '@sozai/result': 0.3.0
 
   '@sozai/log@0.4.0(@logtape/logtape@2.4.3)':
     dependencies:
       '@logtape/logtape': 2.4.3
+
+  '@sozai/result@0.3.0':
+    dependencies:
+      '@sozai/async': 0.4.9
 
   '@sozai/runtime@0.1.1': {}
 

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { LogStore, StoredLog } from '../src/index.js'
 import { getLogStore, isTracedLog, logStoreDefinition } from '../src/index.js'
 import { logStoreMigrations } from '../src/migrations.js'
+import { isStoredLog, readLogs } from '../src/read.js'
 
 let db: HozonDB
 let store: LogStore
@@ -380,4 +381,38 @@ test('Postgres migration gives categories bytewise collation', async () => {
   } finally {
     await postgres.destroy()
   }
+})
+
+test('leaves out a stored log that cannot be read and reports how many', async () => {
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const logs = [1, 2, 3, 4].map((timestamp) => log(timestamp, `message-${timestamp}`, 'trace'))
+  await store.addLogs(logs)
+  const update = adapter.database.prepare('UPDATE hozon_logs SET data = ? WHERE timestamp = ?')
+  update.run('{"message":"secret', 2)
+  update.run(JSON.stringify({ ...logs[2], category: 'secret' }), 3)
+
+  const first = await store.queryLogs({ limit: 2 })
+  expect(first.logs).toEqual([logs[0]])
+  expect((await store.queryLogs({ limit: 2, cursor: first.cursor })).logs).toEqual([logs[3]])
+  expect(await store.getTraceLogs('trace')).toEqual([logs[0], logs[3]])
+
+  expect(report.mock.calls).toEqual([
+    ['[@hozon/store-log] Left out 1 stored logs that cannot be read'],
+    ['[@hozon/store-log] Left out 1 stored logs that cannot be read'],
+    ['[@hozon/store-log] Left out 2 stored logs that cannot be read'],
+  ])
+  expect(adapter.database.prepare('SELECT count(*) AS count FROM hozon_logs').get()?.count).toBe(4)
+})
+
+test('reads a column that the driver already parsed', async () => {
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const logs = [log(1.5, 'traced', 'trace'), log(2, 'plain')]
+  await store.addLogs(logs)
+  const rows = adapter.database.prepare('SELECT data FROM hozon_logs ORDER BY seq').all()
+  const parsed = rows.map((row) => ({ data: JSON.parse(String(row.data)) as unknown }))
+
+  expect(readLogs(parsed, isStoredLog)).toEqual(logs)
+  expect(report).not.toHaveBeenCalled()
+  expect(readLogs([...parsed, { data: null }], isStoredLog)).toEqual(logs)
+  expect(report).toHaveBeenCalledTimes(1)
 })
