@@ -118,3 +118,31 @@ test('keeps synchronous open failures synchronous', () => {
     }),
   )
 })
+
+test('reports a writer that could not be given back on the next expired wait', async () => {
+  const cause = new Error('HOZON_IO: failed rollback')
+  const late = Promise.withResolvers<NativeAdmission>()
+  const admissions = [
+    { admissionID: '3', granted: late.promise },
+    { admissionID: '4', granted: new Promise<NativeAdmission>(() => {}) },
+  ]
+  const abandon = vi.fn(async (_db: string, admissionID: string) => {
+    if (admissionID === '3') throw cause
+  })
+  const sqlite = stub({
+    abandon,
+    beginWrite: () => admissions.shift() ?? { admissionID: '5', granted: Promise.resolve(grant) },
+  })
+  const adapter = new NativeAdapter({ sqlite, database: ':memory:', admissionTimeoutMs: 5 })
+  const db = new Kysely({ dialect: adapter.dialect })
+  const run = () => db.transaction().execute(async () => {})
+
+  await expect(run()).rejects.toMatchObject({ reason: 'ADMISSION_EXPIRED' })
+  late.resolve({ admissionID: '3', txID: '7' })
+  await vi.waitFor(() => expect(abandon).toHaveBeenCalledTimes(2))
+  await expect(run()).rejects.toMatchObject({
+    reason: 'ADMISSION_EXPIRED',
+    cause: { reason: 'IO_FAILED', cause },
+  })
+  await expect(run()).resolves.toBeUndefined()
+})
