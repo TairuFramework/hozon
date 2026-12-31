@@ -72,7 +72,7 @@ export abstract class AbstractPostgresAdapter<T extends AdapterTypes = PostgresT
 
   kind = 'postgres' as const
   functions = {
-    now: 'now()',
+    now: sql<string>`now()`,
   } as Functions
 
   types = {

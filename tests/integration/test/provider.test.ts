@@ -1,5 +1,5 @@
 import type { HozonDB } from '@hozon/db'
-import { sql } from '@hozon/db'
+import { Kysely, sql } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
 import { PostgresAdapter } from '@hozon/postgres'
 import { resolveDB } from '@hozon/provider'
@@ -75,5 +75,32 @@ describe.each(backendsNamed('postgres'))('$name int8 parsing', (backend) => {
       },
     })
     expect(await selectInt8(resolveDB(adapter))).toBe(9007199254740993n)
+  })
+})
+
+describe.each(backendsNamed('postgres'))('$name timestamp default', (backend) => {
+  afterEach(() => backend.cleanup())
+
+  test('a column default is the time of the insert, not of the table creation', async () => {
+    const adapter = await backend.createAdapter()
+    const db = new Kysely<Record<string, Record<string, unknown>>>({ dialect: adapter.dialect })
+    await db.schema
+      .createTable('events')
+      .addColumn('id', 'integer', (column) => column.primaryKey())
+      .addColumn('created_at', adapter.types.timestamp, (column) => {
+        return column.defaultTo(adapter.functions.now).notNull()
+      })
+      .execute()
+    await sql`SELECT pg_sleep(0.02)`.execute(db)
+    const { rows } = await sql<{ before: string }>`
+      SELECT clock_timestamp()::timestamptz(3)::text AS before`.execute(db)
+    const before = rows[0]?.before
+    await db.insertInto('events').values({ id: 1 }).execute()
+    const later = await db
+      .selectFrom('events')
+      .select('id')
+      .where('created_at', '>=', before)
+      .execute()
+    expect(later).toEqual([{ id: 1 }])
   })
 })
