@@ -1,5 +1,5 @@
 ---
-"@hozon/db": patch
+"@hozon/db": minor
 "@hozon/blob": patch
 "@hozon/store-blob": patch
 "@hozon/conformance": patch

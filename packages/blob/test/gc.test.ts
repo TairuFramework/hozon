@@ -1,5 +1,4 @@
 import { blake3Codec } from '@hozon/blob-id'
-import type { Kysely } from '@hozon/db'
 import { HozonDB, TransactionScopeError } from '@hozon/db'
 import { NodeSQLiteAdapter } from '@hozon/node-sqlite'
 import { blobStoreDefinition, getBlobStore, withBlobLocks } from '@hozon/store-blob'
@@ -263,34 +262,17 @@ test('delete and addRefs serialise in either order', async () => {
   })
 })
 
-test('entries predating holder migration survive collection without release rows', async () => {
+test('entries without a release row survive collection', async () => {
   const adapter = new NodeSQLiteAdapter({ database: ':memory:' })
   const db = new HozonDB({ adapter })
   db.register(blobStoreDefinition)
   try {
     await getBlobStore(db)
-    if (typeof blobStoreDefinition.migrations !== 'function')
-      throw new Error('Expected migration factory')
-    const migration = blobStoreDefinition.migrations({
-      tablePrefix: 'hozon',
-      kind: adapter.kind,
-      types: adapter.types,
-      functions: adapter.functions,
-    })['3-holders']
-    if (migration?.down === undefined) throw new Error('Missing migration')
-    db.register<Record<string, unknown>, Kysely<Record<string, unknown>>>({
-      name: 'raw',
-      migrations: {},
-      createAPI: (query) => query,
-    })
-    const raw = await db.getStore<Kysely<Record<string, unknown>>>('raw')
-    await migration.down(raw)
     adapter.database
       .prepare(
         'INSERT INTO hozon_blob_entries (blob_id, content_length, chunk_size, state, created_at) VALUES (?, ?, ?, ?, ?)',
       )
       .run(id, body.length, 65536, 'local', 1)
-    await migration.up(raw)
     const service = createBlobService({ db, backend: ctx.backend })
     expect(await service.collect({ releasedBefore: cutoff() })).toEqual({
       deleted: 0,

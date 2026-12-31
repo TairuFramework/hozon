@@ -10,7 +10,7 @@ Store packages import Kysely types, `sql`, and `Migration` from `@hozon/db`, not
 | --- | --- | --- | --- | --- |
 | Logs | `@hozon/store-log` | `log` | `logs`, `keep_log` | [Log store](stores/log.md) |
 | Telemetry | `@hozon/store-telemetry` | `telemetry` | `spans`, `keep_telemetry` | [Telemetry store](stores/telemetry.md) |
-| Blobs | `@hozon/store-blob` | `blob` | `blob_entries`, `blob_chunks`, `blob_transfers` | [Blob store](stores/blob.md) |
+| Blobs | `@hozon/store-blob` | `blob` | `blob_entries`, `blob_chunks`, `blob_byte_deletions`, `blob_refs`, `blob_releases`, `blob_fetch_sessions`, `blob_fetch_chunks` | [Blob store](stores/blob.md) |
 
 `getEntry` on the blob store batches concurrent reads; see [Batch loading and scopes](db.md#batch-loading-and-scopes).
 
