@@ -65,8 +65,11 @@ export class NativeDialect implements Dialect {
   }
 }
 
+type AbandonFailure = { admissionID: string; error: unknown }
+
 export class NativeDriver implements Driver {
   #params: NativeDialectParams
+  #abandonFailure?: AbandonFailure
   constructor(params: NativeDialectParams) {
     this.#params = params
   }
@@ -75,6 +78,14 @@ export class NativeDriver implements Driver {
   }
   async acquireConnection(): Promise<DatabaseConnection> {
     return new NativeConnection(this.#params.sqlite, await this.#params.database)
+  }
+  async #abandon(database: NativeDBHandle, admissionID: string): Promise<void> {
+    try {
+      await callNative(() => this.#params.sqlite.abandon(database, admissionID))
+      if (this.#abandonFailure?.admissionID === admissionID) this.#abandonFailure = undefined
+    } catch (error) {
+      this.#abandonFailure = { admissionID, error }
+    }
   }
   async beginTransaction(connection: DatabaseConnection): Promise<void> {
     const native = connection as NativeConnection
@@ -94,7 +105,7 @@ export class NativeDriver implements Driver {
     const admission = pending.granted.then(
       async (grant) => {
         if (expired) {
-          await callNative(() => this.#params.sqlite.abandon(database, grant.admissionID))
+          await this.#abandon(database, grant.admissionID)
           throw AdapterErrors.create('ADMISSION_EXPIRED', {
             message: 'Native admission wait expired after grant',
           })
@@ -114,17 +125,18 @@ export class NativeDriver implements Driver {
               new Promise<never>((_resolve, reject) => {
                 timer = setTimeout(() => {
                   expired = true
-                  void callNative(() => {
-                    return this.#params.sqlite.abandon(database, pending.admissionID)
-                  }).catch(() => {})
+                  const failure = this.#abandonFailure
+                  void this.#abandon(database, pending.admissionID)
                   reject(
                     AdapterErrors.create('ADMISSION_EXPIRED', {
                       message: 'Native admission wait expired',
+                      ...(failure && { cause: failure.error }),
                     }),
                   )
                 }, timeoutMs)
               }),
             ])
+      this.#abandonFailure = undefined
       native.txID = grant.txID
       native.commitFailure = undefined
     } finally {
