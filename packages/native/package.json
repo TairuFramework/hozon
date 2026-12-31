@@ -1,6 +1,6 @@
 {
   "name": "@hozon/native",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Hozon adapter for the native hozon-sqlite engine",
   "repository": {
     "type": "git",

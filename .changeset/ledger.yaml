@@ -123,6 +123,11 @@
   dir: packages/blob
   intents:
     - busy-codes
+"@hozon/blob@0.5.0":
+  dir: packages/blob
+  intents:
+    - db-dependents
+    - key-lock-parameter-objects
 "@hozon/conformance@0.1.0":
   dir: packages/conformance
   intents:
@@ -152,6 +157,11 @@
   dir: packages/conformance
   intents:
     - sozai-bytes-split
+"@hozon/conformance@0.4.0":
+  dir: packages/conformance
+  intents:
+    - db-dependents
+    - key-lock-parameter-objects
 "@hozon/db@0.1.0":
   dir: packages/db
   intents:
@@ -209,6 +219,10 @@
   dir: packages/db
   intents:
     - any-store-definition
+"@hozon/db@0.6.0":
+  dir: packages/db
+  intents:
+    - key-lock-parameter-objects
 "@hozon/expo@0.1.0":
   dir: packages/expo
   intents:
@@ -237,6 +251,10 @@
   dir: packages/logtape
   intents:
     - sozai-split-republish
+"@hozon/logtape@0.5.0":
+  dir: packages/logtape
+  intents:
+    - db-dependents
 "@hozon/native@0.1.0":
   dir: packages/native
   intents:
@@ -265,6 +283,10 @@
   dir: packages/native
   intents:
     - busy-codes
+"@hozon/native@0.1.7":
+  dir: packages/native
+  intents:
+    - abandon-failure
 "@hozon/node-sqlite@0.1.0":
   dir: packages/node-sqlite
   intents:
@@ -301,6 +323,10 @@
   dir: packages/otel
   intents:
     - sozai-split-republish
+"@hozon/otel@0.5.0":
+  dir: packages/otel
+  intents:
+    - db-dependents
 "@hozon/postgres@0.1.0":
   dir: packages/postgres
   intents:
@@ -325,6 +351,10 @@
   dir: packages/provider
   intents:
     - provider-postgres-0-3
+"@hozon/provider@0.4.0":
+  dir: packages/provider
+  intents:
+    - db-dependents
 "@hozon/sqlocal@0.1.0":
   dir: packages/sqlocal
   intents:
@@ -357,6 +387,12 @@
   dir: packages/store-blob
   intents:
     - coded-errors
+"@hozon/store-blob@0.6.0":
+  dir: packages/store-blob
+  intents:
+    - db-dependents
+    - key-lock-parameter-objects
+    - single-blob-migration
 "@hozon/store-log@0.1.0":
   dir: packages/store-log
   intents:
@@ -381,6 +417,10 @@
   dir: packages/store-log
   intents:
     - checked-rows
+"@hozon/store-log@0.5.0":
+  dir: packages/store-log
+  intents:
+    - db-dependents
 "@hozon/store-telemetry@0.1.0":
   dir: packages/store-telemetry
   intents:
@@ -405,3 +445,7 @@
   dir: packages/store-telemetry
   intents:
     - checked-rows
+"@hozon/store-telemetry@0.5.0":
+  dir: packages/store-telemetry
+  intents:
+    - db-dependents

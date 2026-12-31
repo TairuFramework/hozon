@@ -1,5 +1,26 @@
 # @hozon/store-blob
 
+## 0.6.0
+
+### Minor Changes
+
+- Move to the breaking `@hozon/db` 0.6.0. Packages that depend on `@hozon/db`, directly or through another Hozon package, take a minor version with it, so that an update does not install a second copy of `@hozon/db`.
+
+- BREAKING: the store has one migration, `0-init`, that creates all its tables. Databases with the former migrations are not upgraded: opening one throws `SchemaVersionError`, and a new database is needed.
+
+### Patch Changes
+
+- BREAKING: `withKeyLock` and `withKeyLocks` take one parameters object. The types `WithKeyLockParams` and `WithKeyLocksParams` are exported from `@hozon/db`.
+
+  Before: `withKeyLock(provider, table, key, fn)` and `withKeyLocks(provider, table, keys, fn)`
+
+  After: `withKeyLock({ provider, table, key, fn })` and `withKeyLocks({ provider, table, keys, fn })`
+
+  `@hozon/store-blob` and `@hozon/conformance` use the new calls. `@hozon/blob` takes a parameters object in an internal function only.
+
+- Updated dependencies:
+  - @hozon/db@0.6.0
+
 ## 0.5.2
 
 ### Patch Changes

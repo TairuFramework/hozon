@@ -1,5 +1,16 @@
 # @hozon/logtape
 
+## 0.5.0
+
+### Minor Changes
+
+- Move to the breaking `@hozon/db` 0.6.0. Packages that depend on `@hozon/db`, directly or through another Hozon package, take a minor version with it, so that an update does not install a second copy of `@hozon/db`.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @hozon/store-log@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes
