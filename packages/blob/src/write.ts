@@ -248,7 +248,12 @@ export async function writeBlob(
           await Promise.all(sessions.map((session) => ctx.backend.abortStaging(session.stagingID)))
         })
         if (ctx.db.isTransactionBound) reclaimOnRollback(ctx, provider, blobID)
-        await commitStaging(ctx.backend, stagingID, blobID, originalError ?? replay?.originalError)
+        await commitStaging({
+          backend: ctx.backend,
+          stagingID,
+          blobID,
+          originalError: originalError ?? replay?.originalError,
+        })
         staged = false
         return { entry, created: true }
       }

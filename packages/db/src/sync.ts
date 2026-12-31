@@ -37,12 +37,19 @@ const lockContexts = new WeakMap<StoreProvider, LockContext>()
 const ownership = new WeakMap<StoreProvider, Map<string, { active: boolean }>>()
 const keyLocks = new WeakMap<object, Map<string, Promise<void>>>()
 
-export function bindSyncProvider(
-  provider: StoreProvider,
-  context: LockContext,
-  parent?: StoreProvider,
+export type BindSyncProviderParams = {
+  provider: StoreProvider
+  context: LockContext
+  parent?: StoreProvider
+  savepoint?: boolean
+}
+
+export function bindSyncProvider({
+  provider,
+  context,
+  parent,
   savepoint = false,
-): void {
+}: BindSyncProviderParams): void {
   lockContexts.set(provider, context)
   ownership.set(provider, new Map(parent == null ? [] : ownership.get(parent)))
   const parentScope = parent == null ? undefined : providerScopes.get(parent)
@@ -83,23 +90,37 @@ async function withQueue<R>(root: object, key: string, fn: () => Promise<R>): Pr
   }
 }
 
-export async function withKeyLock<R>(
-  provider: StoreProvider,
-  table: string,
-  key: ReadonlyArray<string | number>,
-  fn: (tx: StoreProvider) => Promise<R>,
-): Promise<R> {
-  return await withKeyLocks(provider, table, [key], fn)
+export type WithKeyLockParams<R> = {
+  provider: StoreProvider
+  table: string
+  key: ReadonlyArray<string | number>
+  fn: (tx: StoreProvider) => Promise<R>
 }
 
-export async function withKeyLocks<R>(
-  provider: StoreProvider,
-  table: string,
-  keys: ReadonlyArray<ReadonlyArray<string | number>>,
-  fn: (tx: StoreProvider) => Promise<R>,
-): Promise<R> {
+export async function withKeyLock<R>({
+  provider,
+  table,
+  key,
+  fn,
+}: WithKeyLockParams<R>): Promise<R> {
+  return await withKeyLocks({ provider, table, keys: [key], fn })
+}
+
+export type WithKeyLocksParams<R> = {
+  provider: StoreProvider
+  table: string
+  keys: ReadonlyArray<ReadonlyArray<string | number>>
+  fn: (tx: StoreProvider) => Promise<R>
+}
+
+export async function withKeyLocks<R>({
+  provider,
+  table,
+  keys,
+  fn,
+}: WithKeyLocksParams<R>): Promise<R> {
   if (!provider.isTransactionBound) {
-    return await provider.withTransaction((tx) => withKeyLocks(tx, table, keys, fn))
+    return await provider.withTransaction((tx) => withKeyLocks({ provider: tx, table, keys, fn }))
   }
   const root = provider.transactionRoot ?? provider
   const context = lockContexts.get(provider)
@@ -191,12 +212,19 @@ export function compareText(
   return (column) => (ctx.kind === 'postgres' ? column.modifyEnd(sql`collate "C"`) : column)
 }
 
-export async function compareWrite(
-  db: Kysely<Record<string, unknown>>,
-  table: string,
-  row: Record<string, unknown>,
-  definition?: CompareDefinition<Record<string, unknown>>,
-): Promise<{ changed: boolean }> {
+export type CompareWriteParams = {
+  db: Kysely<Record<string, unknown>>
+  table: string
+  row: Record<string, unknown>
+  definition?: CompareDefinition<Record<string, unknown>>
+}
+
+export async function compareWrite({
+  db,
+  table,
+  row,
+  definition,
+}: CompareWriteParams): Promise<{ changed: boolean }> {
   if (definition == null) throw new Error(`Table "${table}" has no sync declaration`)
   if (definition.key.length === 0 || definition.compare.length === 0) {
     throw new Error('Sync declarations require key and compare columns')

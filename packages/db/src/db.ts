@@ -124,6 +124,30 @@ type StoredDefinition<Ext extends ContextExtension> = {
   ) => unknown
 }
 
+type CreateStoreAPIParams<Ext extends ContextExtension> = {
+  store: StoredDefinition<Ext>
+  kysely: Kysely<Record<string, unknown>>
+  defaultDB: Kysely<Record<string, unknown>>
+  registry: LoaderRegistry
+  provider: StoreProvider
+  assertActive?: () => void
+}
+
+type ScopeState = {
+  savepointOpen: boolean
+  settled: boolean
+  savepointBound: boolean
+}
+
+type CreateScopedProviderParams = {
+  scopedCommitHooks: Array<() => void>
+  scopedRollbackHooks: Array<() => void>
+  transactionRoot?: StoreProvider
+  syncParent?: StoreProvider
+  syncSavepoint?: boolean
+  scopeState?: ScopeState
+}
+
 // biome-ignore lint/complexity/noBannedTypes: The default adds no context fields.
 export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider {
   #context?: ContextFactory<Ext>
@@ -220,7 +244,13 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
       }
       this.#storeAPIs.set(
         name,
-        this.#createStoreAPI(store, this.#db, this.#storeDB, this.#loaders, this),
+        this.#createStoreAPI({
+          store,
+          kysely: this.#db,
+          defaultDB: this.#storeDB,
+          registry: this.#loaders,
+          provider: this,
+        }),
       )
     }
     return this.#storeAPIs.get(name) as T
@@ -255,7 +285,13 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
           if (store == null) throw new Error(`Store "${name}" is not registered`)
           storeAPIs.set(
             name,
-            this.#createStoreAPI(store, this.#db, this.#storeDB, registry, provider),
+            this.#createStoreAPI({
+              store,
+              kysely: this.#db,
+              defaultDB: this.#storeDB,
+              registry,
+              provider,
+            }),
           )
         }
         return storeAPIs.get(name) as Stores[S]
@@ -327,14 +363,14 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
         const txKysely = trx as unknown as Kysely<Record<string, unknown>>
         const txStoreDB = txKysely.withPlugin(this.#defaultPlugin)
 
-        const createScopedProvider = (
-          scopedCommitHooks: Array<() => void>,
-          scopedRollbackHooks: Array<() => void>,
-          transactionRoot?: StoreProvider,
-          syncParent?: StoreProvider,
+        const createScopedProvider = ({
+          scopedCommitHooks,
+          scopedRollbackHooks,
+          transactionRoot,
+          syncParent,
           syncSavepoint = false,
           scopeState = { savepointOpen: false, settled: false, savepointBound: syncSavepoint },
-        ): StoreProvider<Stores> => {
+        }: CreateScopedProviderParams): StoreProvider<Stores> => {
           const assertActive = () => {
             if (scopeState.settled) throw new SavepointReleasedError()
           }
@@ -355,14 +391,14 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
                 }
                 txStoreAPIs.set(
                   name,
-                  this.#createStoreAPI(
+                  this.#createStoreAPI({
                     store,
-                    txKysely,
-                    txStoreDB,
+                    kysely: txKysely,
+                    defaultDB: txStoreDB,
                     registry,
                     provider,
-                    scopeState.savepointBound ? assertActive : undefined,
-                  ),
+                    assertActive: scopeState.savepointBound ? assertActive : undefined,
+                  }),
                 )
               }
               return txStoreAPIs.get(name) as Stores[S]
@@ -406,14 +442,14 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
                   settled: false,
                   savepointBound: true,
                 }
-                const scopedProvider = createScopedProvider(
-                  savepointCommitHooks,
-                  savepointRollbackHooks,
-                  provider.transactionRoot,
-                  provider,
-                  true,
-                  savepointState,
-                )
+                const scopedProvider = createScopedProvider({
+                  scopedCommitHooks: savepointCommitHooks,
+                  scopedRollbackHooks: savepointRollbackHooks,
+                  transactionRoot: provider.transactionRoot,
+                  syncParent: provider,
+                  syncSavepoint: true,
+                  scopeState: savepointState,
+                })
                 registry.dispatchAll()
                 await sql.raw(`SAVEPOINT ${name}`).execute(trx)
                 try {
@@ -445,19 +481,19 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
               }
             },
           }
-          bindSyncProvider(
+          bindSyncProvider({
             provider,
-            {
+            context: {
               assertActive,
               derive: () =>
-                createScopedProvider(
+                createScopedProvider({
                   scopedCommitHooks,
                   scopedRollbackHooks,
-                  provider.transactionRoot,
-                  provider,
-                  false,
+                  transactionRoot: provider.transactionRoot,
+                  syncParent: provider,
+                  syncSavepoint: false,
                   scopeState,
-                ),
+                }),
               db: txKysely,
               kind: this.#adapter.kind,
               tablePrefix: this.#tablePrefix,
@@ -468,9 +504,9 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
                 return unprefixed ? table : `${this.#tablePrefix}_${table}`
               },
             },
-            syncParent,
-            syncSavepoint,
-          )
+            parent: syncParent,
+            savepoint: syncSavepoint,
+          })
           if (nativeTransaction) this.#nativeTransactions.set(provider, nativeTransaction)
           this.#transactionInvalidators.set(provider, () => {
             if (!active) throw new Error('The transaction has already settled')
@@ -483,7 +519,12 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
 
         const run = async () => {
           try {
-            return await fn(createScopedProvider(commitHooks, rollbackHooks))
+            return await fn(
+              createScopedProvider({
+                scopedCommitHooks: commitHooks,
+                scopedRollbackHooks: rollbackHooks,
+              }),
+            )
           } finally {
             registry.dispatchAll()
           }
@@ -583,14 +624,14 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     return migrations
   }
 
-  #createStoreAPI(
-    store: StoredDefinition<Ext>,
-    kysely: Kysely<Record<string, unknown>>,
-    defaultDB: Kysely<Record<string, unknown>>,
-    registry: LoaderRegistry,
-    provider: StoreProvider,
-    assertActive?: () => void,
-  ): unknown {
+  #createStoreAPI({
+    store,
+    kysely,
+    defaultDB,
+    registry,
+    provider,
+    assertActive,
+  }: CreateStoreAPIParams<Ext>): unknown {
     const plugin = this.#getStorePlugin(store)
     const storeDB = store.unprefixedTables == null ? defaultDB : kysely.withPlugin(plugin)
     let pluginQueries = this.#preparedQueries.get(plugin)
@@ -607,7 +648,7 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     const base: BaseStoreContext = {
       compareWrite: async (table, row) => {
         assertActive?.()
-        return await compareWrite(storeDB, table, row, store.sync?.[table])
+        return await compareWrite({ db: storeDB, table, row, definition: store.sync?.[table] })
       },
       createLoader: (params) => {
         assertActive?.()
@@ -663,12 +704,12 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
 
   async #runPreflight(stores: Array<StoredDefinition<Ext>>): Promise<void> {
     for (const store of stores) {
-      await checkStore(
-        this.#db,
-        this.#tablePrefix,
-        store.name,
-        Object.keys(this.#getMigrations(store)),
-      )
+      await checkStore({
+        db: this.#db,
+        prefix: this.#tablePrefix,
+        name: store.name,
+        keys: Object.keys(this.#getMigrations(store)),
+      })
       this.#checked.add(store.name)
     }
     this.#assertOpen()
@@ -695,7 +736,12 @@ export class HozonDB<Ext extends ContextExtension = {}> implements StoreProvider
     this.#assertOpen()
     const migrations = this.#getMigrations(store)
     if (!this.#checked.has(name)) {
-      await checkStore(this.#db, this.#tablePrefix, name, Object.keys(migrations))
+      await checkStore({
+        db: this.#db,
+        prefix: this.#tablePrefix,
+        name,
+        keys: Object.keys(migrations),
+      })
       this.#checked.add(name)
     }
     for (const dep of store.dependsOn ?? []) {

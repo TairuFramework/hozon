@@ -42,10 +42,15 @@ describe.each(backendsNamed('node-sqlite'))('$name writer reservation', (backend
       competing = new DatabaseSync(backend.location())
       competing.exec('PRAGMA busy_timeout = 0')
       const insert = competing.prepare('INSERT INTO reservation_probe (id) VALUES (?)')
-      await withKeyLock(db, 'probe', ['absent'], async (tx) => {
-        expect(tx.isTransactionBound).toBe(true)
-        expect(competing?.prepare('SELECT * FROM reservation_probe').all()).toEqual([])
-        expect(() => insert.run('competitor')).toThrow('database is locked')
+      await withKeyLock({
+        provider: db,
+        table: 'probe',
+        key: ['absent'],
+        fn: async (tx) => {
+          expect(tx.isTransactionBound).toBe(true)
+          expect(competing?.prepare('SELECT * FROM reservation_probe').all()).toEqual([])
+          expect(() => insert.run('competitor')).toThrow('database is locked')
+        },
       })
       expect(() => insert.run('after_commit')).not.toThrow()
     } finally {
@@ -63,9 +68,14 @@ describe.each(backendsNamed('postgres'))('$name lock failure cleanup', (backend)
     db.register({ name: 'probe', migrations: {}, createAPI: (query) => ({ query }) })
     const entered = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
-    const blocker = withKeyLock(other, 'items', ['b'], async () => {
-      entered.resolve()
-      await release.promise
+    const blocker = withKeyLock({
+      provider: other,
+      table: 'items',
+      key: ['b'],
+      fn: async () => {
+        entered.resolve()
+        await release.promise
+      },
     })
     try {
       await entered.promise
@@ -75,13 +85,18 @@ describe.each(backendsNamed('postgres'))('$name lock failure cleanup', (backend)
           tx.withSavepoint(async (sp) => {
             const query = (await sp.getStore('probe')) as { query: Kysely<Record<string, unknown>> }
             await sql`SET LOCAL lock_timeout = '100ms'`.execute(query.query)
-            await withKeyLocks(sp, 'items', [['a'], ['b']], async () => {})
+            await withKeyLocks({
+              provider: sp,
+              table: 'items',
+              keys: [['a'], ['b']],
+              fn: async () => {},
+            })
           }),
         ).rejects.toThrow('lock timeout')
         release.resolve()
         await blocker
         for (const key of ['a', 'b']) {
-          await withKeyLock(tx, 'items', [key], async () => {})
+          await withKeyLock({ provider: tx, table: 'items', key: [key], fn: async () => {} })
         }
       })
     } finally {
@@ -139,7 +154,12 @@ describe.each(backendsNamed('postgres'))('$name batched key locks', (backend) =>
       try {
         const keys = Array.from({ length: size }, (_, index) => ['key', index])
         const start = performance.now()
-        await withKeyLocks(db, 'items', [...keys.toReversed(), ...keys], async () => {})
+        await withKeyLocks({
+          provider: db,
+          table: 'items',
+          keys: [...keys.toReversed(), ...keys],
+          fn: async () => {},
+        })
         const elapsed = performance.now() - start
         console.log(JSON.stringify({ keys: size, admissionMS: elapsed, queries: queries.length }))
         expect(queries.length).toBeLessThanOrEqual(size === 0 ? 0 : 2)
@@ -183,9 +203,21 @@ describe.each(backendsNamed('postgres'))('$name batched key locks', (backend) =>
           }
         }
         const transaction = db.withTransaction(async (tx) => {
-          await withKeyLocks(tx, 'items', keys, async (locked) => {
-            expect(await withKeyLocks(locked, 'items', keys, async () => 'nested')).toBe('nested')
-            await attempt(false)
+          await withKeyLocks({
+            provider: tx,
+            table: 'items',
+            keys,
+            fn: async (locked) => {
+              expect(
+                await withKeyLocks({
+                  provider: locked,
+                  table: 'items',
+                  keys,
+                  fn: async () => 'nested',
+                }),
+              ).toBe('nested')
+              await attempt(false)
+            },
           })
           await attempt(false)
           if (outcome === 'rollback') throw new Error('rollback batch')
@@ -221,10 +253,20 @@ describe.each(backendsNamed('postgres'))('$name batched key locks', (backend) =>
         await sql`SELECT pg_advisory_xact_lock(${low.id}::bigint)`.execute(connection)
         ready.resolve()
         await release.promise
-        await withKeyLocks(tx, 'items', [[high.key], [low.key]], async () => {})
+        await withKeyLocks({
+          provider: tx,
+          table: 'items',
+          keys: [[high.key], [low.key]],
+          fn: async () => {},
+        })
       })
       await ready.promise
-      contender = withKeyLocks(db, 'items', [[high.key], [low.key], [high.key]], async () => {})
+      contender = withKeyLocks({
+        provider: db,
+        table: 'items',
+        keys: [[high.key], [low.key], [high.key]],
+        fn: async () => {},
+      })
       await expect
         .poll(async () => {
           const result = await sql<{ count: string }>`SELECT count(*)::text AS count FROM pg_locks

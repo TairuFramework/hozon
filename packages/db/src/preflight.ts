@@ -24,12 +24,19 @@ export async function readAppliedMigrations<DB>(
   }
 }
 
-export async function checkStore<DB>(
-  db: Kysely<DB>,
-  prefix: string,
-  name: string,
-  keys: Array<string>,
-): Promise<void> {
+export type CheckStoreParams<DB> = {
+  db: Kysely<DB>
+  prefix: string
+  name: string
+  keys: Array<string>
+}
+
+export async function checkStore<DB>({
+  db,
+  prefix,
+  name,
+  keys,
+}: CheckStoreParams<DB>): Promise<void> {
   const applied = await readAppliedMigrations(db, prefix, name)
   if (applied == null) return
   const known = new Set(keys)

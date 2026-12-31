@@ -2,7 +2,7 @@
 
 `@hozon/db` exports `HozonDB`, `HozonDBParams`, `MigrationContext`, `StoreDefinition`, `AnyStoreDefinition`, `BaseStoreContext`, `StoreContext`, `ContextFactory`, `StoreProvider`, `TablePrefixPlugin`, and `TablePrefixOptions`. It also exports `HozonDBClosedError`, `InvalidTablePrefixError`, `KeyLockScopeError`, `SavepointOverlapError`, `SchemaVersionError`, `IN_LIST_CHUNK`, `chunk`, `withKeepSet`, and `withStoreTransaction`.
 
-It exports `CompareDefinition`, `compareText`, `withKeyLock`, and `withKeyLocks` for sync operations.
+It exports `CompareDefinition`, `compareText`, `withKeyLock`, `WithKeyLockParams`, `withKeyLocks`, and `WithKeyLocksParams` for sync operations.
 
 It also exports `createBatchLoader`, `BatchLoader`, `BatchLoaderParams`, `assertBatchSize`, `BatchLimitError`, `BatchReadOptions`, `iterateBatches`, and `IterateBatchesOptions`.
 
@@ -346,18 +346,21 @@ Nested acquisition passes through for owned keys and acquires new keys in sorted
 Other providers in the same transaction still queue until the owning callback finishes.
 
 ```ts
-function withKeyLock<R>(
-  provider: StoreProvider,
-  table: string,
-  key: ReadonlyArray<string | number>,
-  fn: (tx: StoreProvider) => Promise<R>,
-): Promise<R>
-function withKeyLocks<R>(
-  provider: StoreProvider,
-  table: string,
-  keys: ReadonlyArray<ReadonlyArray<string | number>>,
-  fn: (tx: StoreProvider) => Promise<R>,
-): Promise<R>
+type WithKeyLockParams<R> = {
+  provider: StoreProvider
+  table: string
+  key: ReadonlyArray<string | number>
+  fn: (tx: StoreProvider) => Promise<R>
+}
+function withKeyLock<R>(params: WithKeyLockParams<R>): Promise<R>
+
+type WithKeyLocksParams<R> = {
+  provider: StoreProvider
+  table: string
+  keys: ReadonlyArray<ReadonlyArray<string | number>>
+  fn: (tx: StoreProvider) => Promise<R>
+}
+function withKeyLocks<R>(params: WithKeyLocksParams<R>): Promise<R>
 ```
 
 Table names are logical names. Key components retain their string or number type. Numbers must be finite.
