@@ -445,7 +445,12 @@ export async function completeFetch(
       if (promoted === null) throw new Error('Missing promoted entry')
       for (const ended of sessions)
         cleanups.push(afterCommit(ctx, provider, () => abortQuietly(ctx.backend, ended.stagingID)))
-      await commitStaging(ctx.backend, session.stagingID, blobID, originalError)
+      await commitStaging({
+        backend: ctx.backend,
+        stagingID: session.stagingID,
+        blobID,
+        originalError,
+      })
       return { entry: promoted, fetched: true }
     }
     if (ctx.db.isTransactionBound) {

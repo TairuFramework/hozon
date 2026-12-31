@@ -135,18 +135,23 @@ const cases: Array<ConformanceCase> = [
           let active = 0
           let maximum = 0
           const update = (provider: StoreProvider) =>
-            withKeyLock(provider, 'sync_rows', ['a'], async (locked) => {
-              active++
-              maximum = Math.max(maximum, active)
-              const scoped = await apiFor(locked)
-              const current = await scoped.query
-                .selectFrom('sync_rows')
-                .selectAll()
-                .where('id', '=', 'a')
-                .executeTakeFirst()
-              await new Promise<void>((resolve) => setTimeout(resolve, 10))
-              await scoped.write(row((current?.major ?? 0) + 1, 0))
-              active--
+            withKeyLock({
+              provider,
+              table: 'sync_rows',
+              key: ['a'],
+              fn: async (locked) => {
+                active++
+                maximum = Math.max(maximum, active)
+                const scoped = await apiFor(locked)
+                const current = await scoped.query
+                  .selectFrom('sync_rows')
+                  .selectAll()
+                  .where('id', '=', 'a')
+                  .executeTakeFirst()
+                await new Promise<void>((resolve) => setTimeout(resolve, 10))
+                await scoped.write(row((current?.major ?? 0) + 1, 0))
+                active--
+              },
             })
           await Promise.all([update(savepoint), update(savepoint), update(savepoint)])
           assert.equal(maximum, 1)
@@ -167,18 +172,23 @@ const cases: Array<ConformanceCase> = [
       let maximum = 0
       await Promise.all(
         Array.from({ length: 6 }, () =>
-          withKeyLock(db, 'sync_rows', ['a'], async (tx) => {
-            active++
-            maximum = Math.max(maximum, active)
-            const scoped = await apiFor(tx)
-            const current = await scoped.query
-              .selectFrom('sync_rows')
-              .selectAll()
-              .where('id', '=', 'a')
-              .executeTakeFirst()
-            await new Promise<void>((resolve) => setTimeout(resolve, 10))
-            await scoped.write(row((current?.major ?? 0) + 1, 0))
-            active--
+          withKeyLock({
+            provider: db,
+            table: 'sync_rows',
+            key: ['a'],
+            fn: async (tx) => {
+              active++
+              maximum = Math.max(maximum, active)
+              const scoped = await apiFor(tx)
+              const current = await scoped.query
+                .selectFrom('sync_rows')
+                .selectAll()
+                .where('id', '=', 'a')
+                .executeTakeFirst()
+              await new Promise<void>((resolve) => setTimeout(resolve, 10))
+              await scoped.write(row((current?.major ?? 0) + 1, 0))
+              active--
+            },
           }),
         ),
       )
@@ -213,14 +223,34 @@ const cases: Array<ConformanceCase> = [
       await db.withTransaction(async (tx) => {
         const entered = Promise.withResolvers<void>()
         const release = Promise.withResolvers<void>()
-        const holder = withKeyLock(tx, 'sync_rows', [a], async (locked) => {
-          entered.resolve()
-          await release.promise
-          await withKeyLock(locked, 'sync_rows', [b], async () => {})
+        const holder = withKeyLock({
+          provider: tx,
+          table: 'sync_rows',
+          key: [a],
+          fn: async (locked) => {
+            entered.resolve()
+            await release.promise
+            await withKeyLock({
+              provider: locked,
+              table: 'sync_rows',
+              key: [b],
+              fn: async () => {},
+            })
+          },
         })
         await entered.promise
-        const reversed = withKeyLocks(tx, 'sync_rows', [[b], [a]], async () => {})
-        const forward = withKeyLocks(tx, 'sync_rows', [[a], [b]], async () => {})
+        const reversed = withKeyLocks({
+          provider: tx,
+          table: 'sync_rows',
+          keys: [[b], [a]],
+          fn: async () => {},
+        })
+        const forward = withKeyLocks({
+          provider: tx,
+          table: 'sync_rows',
+          keys: [[a], [b]],
+          fn: async () => {},
+        })
         try {
           await new Promise<void>((resolve) => setTimeout(resolve, 30))
         } finally {
@@ -247,24 +277,54 @@ const cases: Array<ConformanceCase> = [
       await db.withTransaction(async (tx) => {
         let siblingEntered = false
         let sibling: Promise<void> | undefined
-        await withKeyLock(tx, 'sync_rows', ['a'], async (locked) => {
-          await withKeyLock(locked, 'sync_rows', ['a'], async () => {})
-          await locked.withTransaction(async (derived) => {
-            await withKeyLocks(derived, 'sync_rows', [['b'], ['a']], async () => {})
-          })
-          assert.ok(locked.withScope)
-          await locked.withScope(async (derived) => {
-            await withKeyLock(derived, 'sync_rows', ['a'], async () => {})
-          })
-          assert.ok(locked.withSavepoint)
-          await locked.withSavepoint(async (derived) => {
-            await withKeyLock(derived, 'sync_rows', ['a'], async () => {})
-          })
-          sibling = withKeyLock(tx, 'sync_rows', ['a'], async () => {
-            siblingEntered = true
-          })
-          await new Promise<void>((resolve) => setTimeout(resolve, 20))
-          assert.equal(siblingEntered, false)
+        await withKeyLock({
+          provider: tx,
+          table: 'sync_rows',
+          key: ['a'],
+          fn: async (locked) => {
+            await withKeyLock({
+              provider: locked,
+              table: 'sync_rows',
+              key: ['a'],
+              fn: async () => {},
+            })
+            await locked.withTransaction(async (derived) => {
+              await withKeyLocks({
+                provider: derived,
+                table: 'sync_rows',
+                keys: [['b'], ['a']],
+                fn: async () => {},
+              })
+            })
+            assert.ok(locked.withScope)
+            await locked.withScope(async (derived) => {
+              await withKeyLock({
+                provider: derived,
+                table: 'sync_rows',
+                key: ['a'],
+                fn: async () => {},
+              })
+            })
+            assert.ok(locked.withSavepoint)
+            await locked.withSavepoint(async (derived) => {
+              await withKeyLock({
+                provider: derived,
+                table: 'sync_rows',
+                key: ['a'],
+                fn: async () => {},
+              })
+            })
+            sibling = withKeyLock({
+              provider: tx,
+              table: 'sync_rows',
+              key: ['a'],
+              fn: async () => {
+                siblingEntered = true
+              },
+            })
+            await new Promise<void>((resolve) => setTimeout(resolve, 20))
+            assert.equal(siblingEntered, false)
+          },
         })
         await sibling
         assert.equal(siblingEntered, true)
@@ -281,7 +341,7 @@ const cases: Array<ConformanceCase> = [
           const ready = Promise.withResolvers<void>()
           const finish = Promise.withResolvers<void>()
           const savepoint = tx.withSavepoint(async (sp) => {
-            await withKeyLock(sp, 'sync_rows', ['a'], async () => {})
+            await withKeyLock({ provider: sp, table: 'sync_rows', key: ['a'], fn: async () => {} })
             ready.resolve()
             await finish.promise
             if (outcome === 'rollback') throw new Error('rollback')
@@ -292,7 +352,8 @@ const cases: Array<ConformanceCase> = [
           await ready.promise
           try {
             await assert.rejects(
-              () => withKeyLock(tx, 'sync_rows', ['a'], async () => {}),
+              () =>
+                withKeyLock({ provider: tx, table: 'sync_rows', key: ['a'], fn: async () => {} }),
               KeyLockScopeError,
             )
           } finally {
@@ -301,12 +362,22 @@ const cases: Array<ConformanceCase> = [
           }
           let siblingEntered = false
           let sibling: Promise<void> | undefined
-          await withKeyLock(tx, 'sync_rows', ['a'], async () => {
-            sibling = withKeyLock(tx, 'sync_rows', ['a'], async () => {
-              siblingEntered = true
-            })
-            await new Promise<void>((resolve) => setTimeout(resolve, 20))
-            assert.equal(siblingEntered, false)
+          await withKeyLock({
+            provider: tx,
+            table: 'sync_rows',
+            key: ['a'],
+            fn: async () => {
+              sibling = withKeyLock({
+                provider: tx,
+                table: 'sync_rows',
+                key: ['a'],
+                fn: async () => {
+                  siblingEntered = true
+                },
+              })
+              await new Promise<void>((resolve) => setTimeout(resolve, 20))
+              assert.equal(siblingEntered, false)
+            },
           })
           await sibling
           assert.equal(siblingEntered, true)
@@ -321,12 +392,18 @@ const cases: Array<ConformanceCase> = [
       await db.withTransaction(async (tx) => {
         await assert.rejects(
           () =>
-            withKeyLocks(tx, 'sync_rows', [['b'], ['a']], async () => {
-              throw new Error('callback failed')
+            withKeyLocks({
+              provider: tx,
+              table: 'sync_rows',
+              keys: [['b'], ['a']],
+              fn: async () => {
+                throw new Error('callback failed')
+              },
             }),
           'callback failed',
         )
-        for (const key of ['a', 'b']) await withKeyLock(tx, 'sync_rows', [key], async () => {})
+        for (const key of ['a', 'b'])
+          await withKeyLock({ provider: tx, table: 'sync_rows', key: [key], fn: async () => {} })
       })
     },
   },
@@ -337,20 +414,32 @@ const cases: Array<ConformanceCase> = [
       if (ctx.adapter.kind === 'sqlite') {
         await db.withTransaction(async (tx) => {
           await assert.rejects(
-            () => withKeyLocks(tx, 'missing', [['b'], ['a']], async () => {}),
+            () =>
+              withKeyLocks({
+                provider: tx,
+                table: 'missing',
+                keys: [['b'], ['a']],
+                fn: async () => {},
+              }),
             'no such table',
           )
           const api = await apiFor(tx)
           await api.query.schema.createTable('missing').addColumn('id', 'text').execute()
-          for (const key of ['a', 'b']) await withKeyLock(tx, 'missing', [key], async () => {})
+          for (const key of ['a', 'b'])
+            await withKeyLock({ provider: tx, table: 'missing', key: [key], fn: async () => {} })
         })
         return
       }
       const ready = Promise.withResolvers<void>()
       const release = Promise.withResolvers<void>()
-      const holder = withKeyLock(db, 'sync_rows', ['b'], async () => {
-        ready.resolve()
-        await release.promise
+      const holder = withKeyLock({
+        provider: db,
+        table: 'sync_rows',
+        key: ['b'],
+        fn: async () => {
+          ready.resolve()
+          await release.promise
+        },
       })
       await ready.promise
       try {
@@ -362,15 +451,21 @@ const cases: Array<ConformanceCase> = [
           await assert.rejects(
             () =>
               withSavepoint(async (sp) => {
-                await withKeyLocks(sp, 'sync_rows', [['a'], ['b']], async () => {
-                  throw new Error('Acquisition unexpectedly succeeded')
+                await withKeyLocks({
+                  provider: sp,
+                  table: 'sync_rows',
+                  keys: [['a'], ['b']],
+                  fn: async () => {
+                    throw new Error('Acquisition unexpectedly succeeded')
+                  },
                 })
               }),
             'lock timeout',
           )
           release.resolve()
           await holder
-          for (const key of ['a', 'b']) await withKeyLock(tx, 'sync_rows', [key], async () => {})
+          for (const key of ['a', 'b'])
+            await withKeyLock({ provider: tx, table: 'sync_rows', key: [key], fn: async () => {} })
         })
       } finally {
         release.resolve()

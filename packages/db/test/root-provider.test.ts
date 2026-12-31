@@ -27,14 +27,24 @@ test.each([false, true])(
           await tx.withScope?.(async (inline) => {
             providers.push(inline)
           })
-          await withKeyLock(tx, 'items', ['key'], async (locked) => {
-            providers.push(locked)
-            await locked.withSavepoint?.(async (savepoint) => {
-              providers.push(savepoint)
-              await withKeyLock(savepoint, 'items', ['key'], async (nested) => {
-                providers.push(nested)
+          await withKeyLock({
+            provider: tx,
+            table: 'items',
+            key: ['key'],
+            fn: async (locked) => {
+              providers.push(locked)
+              await locked.withSavepoint?.(async (savepoint) => {
+                providers.push(savepoint)
+                await withKeyLock({
+                  provider: savepoint,
+                  table: 'items',
+                  key: ['key'],
+                  fn: async (nested) => {
+                    providers.push(nested)
+                  },
+                })
               })
-            })
+            },
           })
           for (const provider of providers) expect(provider.root).toBe(db)
           if (rollback) throw new Error('rollback')

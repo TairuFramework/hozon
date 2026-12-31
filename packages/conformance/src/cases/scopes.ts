@@ -63,8 +63,13 @@ export const scopeCases: Array<ConformanceCase> = [
           assert.ok(tx.withSavepoint)
           await tx.withSavepoint<{ rows: Api }, void>(async (sp) => {
             if (locked) {
-              await withKeyLock(sp, 'scope_rows', ['a'], async (scope) => {
-                await ((await scope.getStore('rows')) as Api).write('v2')
+              await withKeyLock({
+                provider: sp,
+                table: 'scope_rows',
+                key: ['a'],
+                fn: async (scope) => {
+                  await ((await scope.getStore('rows')) as Api).write('v2')
+                },
               })
             } else await (await sp.getStore('rows')).write('v2')
           })

@@ -171,7 +171,7 @@ The caller must register `blobStoreDefinition` on the `HozonDB` before creating 
 Use `removeRefs`, `removeHolders`, `listRefs`, and `findRefs` to manage opaque holders.
 Kinds match `^[a-z][a-z0-9_-]{0,63}$`. Keys contain 1 to 512 printable ASCII characters.
 `collect({ releasedBefore, limit? })` removes released blobs only when refs, pins, and fetch sessions are absent.
-Every caller chooses its grace cutoff. Existing entries receive no release row during migration.
+Every caller chooses its grace cutoff. Entries without a release row are kept.
 `delete(id)` throws `BlobReferencedError` when held. `delete(id, { force: true })` removes refs atomically.
 
 `evict(id)` retains metadata, refs, and verified digests while dropping bytes and setting state `remote`.

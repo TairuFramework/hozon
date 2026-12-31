@@ -1,11 +1,18 @@
 import type { BlobBackend } from '@hozon/blob-backend'
 
-export async function commitStaging(
-  backend: BlobBackend,
-  stagingID: string,
-  blobID: string,
-  originalError?: unknown,
-): Promise<void> {
+export type CommitStagingParams = {
+  backend: BlobBackend
+  stagingID: string
+  blobID: string
+  originalError?: unknown
+}
+
+export async function commitStaging({
+  backend,
+  stagingID,
+  blobID,
+  originalError,
+}: CommitStagingParams): Promise<void> {
   try {
     await backend.commit(stagingID, blobID)
   } catch (error) {

@@ -438,12 +438,17 @@ export const transactionContractCases: Array<ConformanceCase> = [
         const { fixture, beginCount } = await setupCountingBegins(ctx)
         const { db, root } = fixture
         const lock = async (provider: StoreProvider, rollback = false) => {
-          await withKeyLocks(provider, 'contract_rows', [['a'], ['b']], async (locked) => {
-            assert.equal(locked.isTransactionBound, true)
-            if (bound) assert.equal(locked.transactionRoot, provider.transactionRoot)
-            const scoped = locked as StoreProvider<Stores>
-            await (await scoped.getStore('rows')).insert(rollback ? 'rolled-back' : 'locked')
-            if (rollback) throw new Error('locked rollback')
+          await withKeyLocks({
+            provider,
+            table: 'contract_rows',
+            keys: [['a'], ['b']],
+            fn: async (locked) => {
+              assert.equal(locked.isTransactionBound, true)
+              if (bound) assert.equal(locked.transactionRoot, provider.transactionRoot)
+              const scoped = locked as StoreProvider<Stores>
+              await (await scoped.getStore('rows')).insert(rollback ? 'rolled-back' : 'locked')
+              if (rollback) throw new Error('locked rollback')
+            },
           })
         }
         if (bound) {

@@ -8,10 +8,10 @@ export async function withBlobLocks<R>(
   fn: (tx: StoreProvider) => Promise<R>,
 ): Promise<R> {
   assertBatchSize(blobIDs.length, 500)
-  return await withKeyLocks(
+  return await withKeyLocks({
     provider,
-    BLOB_LOCK_TABLE,
-    blobIDs.map((id) => [id]),
+    table: BLOB_LOCK_TABLE,
+    keys: blobIDs.map((id) => [id]),
     fn,
-  )
+  })
 }

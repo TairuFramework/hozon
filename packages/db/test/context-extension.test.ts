@@ -167,8 +167,10 @@ const settledOperations: Record<string, (provider: StoreProvider) => unknown> = 
   withSavepoint: (provider) => provider.withSavepoint?.(async () => {}),
   withTransaction: (provider) => provider.withTransaction(async () => {}),
   withScope: (provider) => provider.withScope?.(async () => {}),
-  withKeyLock: (provider) => withKeyLock(provider, 'items', ['a'], async () => {}),
-  withKeyLocks: (provider) => withKeyLocks(provider, 'items', [], async () => {}),
+  withKeyLock: (provider) =>
+    withKeyLock({ provider, table: 'items', key: ['a'], fn: async () => {} }),
+  withKeyLocks: (provider) =>
+    withKeyLocks({ provider, table: 'items', keys: [], fn: async () => {} }),
 }
 
 for (const rollback of [false, true]) {
@@ -182,8 +184,13 @@ for (const rollback of [false, true]) {
           let locked: StoreProvider | undefined
           const attempt = tx.withSavepoint(async (sp) => {
             retained = sp
-            await withKeyLocks(sp, 'items', [], async (provider) => {
-              locked = provider
+            await withKeyLocks({
+              provider: sp,
+              table: 'items',
+              keys: [],
+              fn: async (provider) => {
+                locked = provider
+              },
             })
             if (rollback) throw new Error('rollback')
           })
@@ -297,12 +304,17 @@ test('released provider rejects the nested key-lock deadlock sequence at first u
     await db.withTransaction(async (tx) => {
       if (!tx.withSavepoint) throw new Error('Missing savepoints')
       const retained = await tx.withSavepoint(async (sp) => sp)
-      const attempt = withKeyLock(retained, 'items', ['a'], async (locked) => {
-        entered = true
-        if (!locked.withSavepoint) throw new Error('Missing savepoints')
-        await locked.withSavepoint(async (child) => {
-          await withKeyLock(child, 'items', ['a'], async () => {})
-        })
+      const attempt = withKeyLock({
+        provider: retained,
+        table: 'items',
+        key: ['a'],
+        fn: async (locked) => {
+          entered = true
+          if (!locked.withSavepoint) throw new Error('Missing savepoints')
+          await locked.withSavepoint(async (child) => {
+            await withKeyLock({ provider: child, table: 'items', key: ['a'], fn: async () => {} })
+          })
+        },
       })
       const deadline = new Promise<never>((_resolve, reject) => {
         timeout = setTimeout(() => reject(new Error('key-lock sequence timed out')), 500)

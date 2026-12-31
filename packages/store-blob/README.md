@@ -49,9 +49,8 @@ Entries carry an optional `contentType` (`string | null`).
 It preserves existing pin and creation time and refreshes the release row.
 `fillContentType(blobID, contentType)` fills a null content type.
 
-Migration `4-fetch-sessions` removes legacy sessions and unverified manifests, changes `partial` entries to `remote-only`, and inserts no release rows.
-The down migration recreates the legacy tables empty. The backfill cannot be reversed.
-Legacy staging areas become orphans for staging pruning.
+One migration, `0-init`, creates every table of the store.
+WARNING: databases from version 0.5 and earlier are not upgraded. Opening one throws `SchemaVersionError`.
 
 All entry, transfer, and deletion-journal mutations must run under `withBlobLocks(provider, canonicalBlobIDs, fn)`.
 `BLOB_LOCK_TABLE` is `blob_entries`. The helper accepts at most 500 IDs and sorts and deduplicates database lock keys.
@@ -59,7 +58,7 @@ It opens a transaction when needed. Inside its callback, obtain stores through t
 Locks remain held until transaction commit or rollback, including caller transactions.
 Acquire every required blob key together before caller row locks. Separate acquisitions can reverse lock order.
 
-The `2-byte-deletions` migration adds a durable `blob_byte_deletions` journal without changing applied migrations.
+`blob_byte_deletions` is a durable journal of bytes to remove.
 `enqueueByteDeletion(blobID, queuedAt?)` upserts bytes for cleanup, replacing the queued timestamp.
 `listByteDeletions({ limit? })` lists queued work. `deleteByteDeletion(blobID)` clears completed work.
 The journal has no foreign key because metadata can already be gone.
@@ -74,7 +73,7 @@ See the [store reference](../../docs/reference/stores/blob.md).
 
 ## Holders and releases
 
-Migration `3-holders` adds entry-independent `blob_refs` and cascading `blob_releases`, without releasing existing entries.
+`blob_refs` rows are independent of entries. `blob_releases` rows cascade with entry deletion.
 The store exposes `insertRefs`, `deleteRefs`, `deleteRefsByHolder`, `countRefs`, `listRefs`, and keyset-paged `findRefs`.
 `upsertReleases`, `listReleases`, and `deleteRelease` maintain the collection work list. `setState` supports `remote`.
 Creation, promotion, unpin, ref removal, and session endings refresh releases atomically.

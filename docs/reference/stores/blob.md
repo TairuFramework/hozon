@@ -234,20 +234,12 @@ Transaction-bound views lock the whole operation, including long byte I/O, prese
 
 ## Migrations
 
-The `2-byte-deletions` migration adds `blob_byte_deletions(blob_id, queued_at)` with an index on `(queued_at)`.
+One migration, `0-init`, creates every table of the store. Its down migration drops them all.
+WARNING: databases from `@hozon/store-blob` 0.5 and earlier used five separate migrations and are not upgraded.
+Opening such a database throws `SchemaVersionError`. Create a new database instead.
+
+`blob_byte_deletions(blob_id, queued_at)` has an index on `(queued_at)`.
 `blob_id` is its primary key. `queued_at` is bigint milliseconds since the Unix epoch.
-The down migration drops this table. Applied `0-init` and `1-sessions` migrations remain unchanged.
-
-The `1-sessions` migration adds `blob_entries.content_type` and the `blob_transfer_sessions` table.
-It backfills existing `partial` entries: their manifests and progress are dropped and the state becomes `remote-only`, because pre-session transfers cannot be resumed.
-The backfill is not reversible; the down migration drops the column and table only.
-
-Migration `4-fetch-sessions` creates the owner-scoped session and session-chunk tables.
-It deletes unverified chunk rows of `partial` entries and changes those entries to `remote-only`.
-It drops `blob_transfers`, then `blob_transfer_sessions`, and inserts no release rows.
-Legacy staging areas become orphans for `pruneStaging` to reclaim.
-The down migration drops the new tables and recreates both legacy tables empty, preserving their keys and foreign keys.
-The backfill cannot be reversed.
 
 Byte storage lives in a backend; see [Blob backends](../blob-backends.md).
 
@@ -277,9 +269,9 @@ The result contains `{ deleted, kept, failed }`. A byte-cleanup failure counts a
 
 Release rows refresh when refs are removed, pins clear, entries are created or promoted, fetch sessions end, or entries are evicted.
 They are a work list, not proof that a blob is unheld. Every caller supplies its grace cutoff.
-Migration `3-holders` adds `blob_refs` and `blob_releases`, with holder and release-time indexes.
+The tables `blob_refs` and `blob_releases` have holder and release-time indexes.
 Ref rows have no entry foreign key. Release rows cascade with entry deletion.
-The migration creates no release rows for existing entries, so collection preserves them until a later release event.
+Collection preserves entries without a release row until a later release event.
 Ref inserts use 125 rows per statement, release upserts use 250, and ID lists use at most 500 bindings.
 
 ## Remote entries and eviction

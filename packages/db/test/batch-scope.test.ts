@@ -271,8 +271,13 @@ test.each([false, true])(
       if (!tx.withSavepoint) throw new Error('Missing savepoints')
       await tx.withSavepoint<Stores, void>(async (sp) => {
         if (locked) {
-          await withKeyLock(sp, 'kv', ['a'], async (scope) => {
-            await ((await scope.getStore('kv')) as KVStore).set('a', 'v2')
+          await withKeyLock({
+            provider: sp,
+            table: 'kv',
+            key: ['a'],
+            fn: async (scope) => {
+              await ((await scope.getStore('kv')) as KVStore).set('a', 'v2')
+            },
           })
         } else {
           await (await sp.getStore('kv')).set('a', 'v2')
