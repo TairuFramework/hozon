@@ -42,6 +42,10 @@
   dir: packages/adapter
   intents:
     - busy-codes
+"@hozon/adapter@0.3.8":
+  dir: packages/adapter
+  intents:
+    - postgres-now-default
 "@hozon/blob-backend@0.1.0":
   dir: packages/blob-backend
   intents:
